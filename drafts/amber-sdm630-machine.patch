@@ -140,7 +140,7 @@
 +#define MAX_L2_CLINE                   6
 +#define MAX_CPUS                       8
 +#define MAX_CPU_CLUSTERS               1
-+#define CORE_NCTRS                     8 /* KPC remains disabled pending PMU validation */
++#define CORE_NCTRS                     7 /* Cortex-A53: six event counters plus cycle counter; KPC is disabled */
 +#endif  /* ARM64_BOARD_CONFIG_SDM630 */
 +
  #ifdef ARM64_BOARD_CONFIG_BCM2837

@@ -381,7 +381,7 @@ Nothing has yet been booted through `fastboot boot` on this device.
 | Is the SDM660 reference directly reusable? | Unknown. The Android BSP shares an `sdm660` label, but Amber's device sources identify Snapdragon 630. Hardware compatibility has not been established. |
 | Is an Amber `board.toml` ready to write? | No. The official workflow requires a pinned SoC source, board DTS and completed hardware inputs. Amber still lacks the SDM630 shared layer and pre-handoff memory map, so values must not be copied from Clover or SDM660 EDK2. |
 | Has UniXNU booted on Amber? | No. No Amber image exists yet, and `fastboot boot` has not been tried. |
-| Is the handset currently available over ADB? | The user reports that the phone is disconnected; the latest connection attempt returned “No route to host.” |
+| Is the handset currently available over ADB? | Yes. A read-only session on 2026-12-02 confirmed the Yandex Amber device and root ADB; no serial, account, or location data is retained here. |
 
 ## Pre-handoff UEFI map capture path
 
@@ -428,8 +428,8 @@ separate HOB-list dump remains unimplemented.
 | --- | --- | --- |
 | Exact active Android DTB/DTBO source | Active `boot_b` exactly matches the matching OTA image. Its embedded Amber FDT is confirmed; the live FDT changes only the splash `reg` size. `dtb_idx`/`dtbo_idx` remain empty. | Identify the UEFI/ABL fixup or overlay that changes that property; compare against the pre-handoff FDT if accessible. |
 | Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff; earlier ownership remains open. | Capture the runtime UEFI memory map/HOB before OS handoff; do not treat post-handoff classification as pre-handoff evidence. |
-| Runtime UEFI memory map/HOB | Not exposed by Android (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). The opt-in DarwinBoot map probe now applies to pinned UniXNU and host-builds against pinned Mu_Basecore; it has not run in firmware. | When the phone is available, launch the probe through a supported non-persistent path, record serial/console output, and keep the firmware in control. Add a separate HOB-list dump if the platform exposes the HOB pointer. |
-| XNU CPU startup | An experimental SDM630 XNU machine target now links on the host, and its reset vector retains both MPIDR affinity levels. The target patch is still a draft; UniXNU’s regular build pipeline selects only BCM2837. | Add machine selection through the pinned UniXNU build pipeline; replace provisional machine settings with sourced SDM630 facts; move shared XNU changes into a pinned SoC series; implement platform hooks before device CPU_ON tests. |
+| Runtime UEFI memory map/HOB | Not exposed by Android (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). The opt-in DarwinBoot map probe applies to pinned UniXNU and host-builds against pinned Mu_Basecore; it has not run in firmware. | Determine whether a supported non-persistent launch path exists. Before using it, review the concrete launch and risks; then capture console output and add a separate HOB-list dump if the platform exposes the HOB pointer. |
+| XNU CPU startup | Experimental SDM630 machine target host-builds with eight CPU slots and an Affinity1 reset path. Android reports all eight CPUs online across two four-core Affinity1 groups; PSCI 1.0 uses SMC, and Linux brings up all eight. UEFI handoff state and XNU startup are unverified. | Add machine selection through the pinned UniXNU build pipeline; resolve XNU's topology model without enabling Apple-only `HAS_CLUSTER` paths; source or implement Cortex-A53 SMPEN before cache enable; add PSCI/GIC platform hooks before any XNU CPU_ON test. |
 | Exact running kernel source revision | Binary identity is now verified against the matching OTA: 4.4.206, `-Amber@aosp+`, 2020-07-23 build time, and Amber/SDM630 config. Closest public board-specific source remains Yandex `lineage-17.1` commit `612b7ce2` (4.4.205, `-lineageos`); exact source commit is still unknown. | Locate a verifiable source archive or build manifest for this exact package; until then treat the public branch as the closest reference, not its exact source. |
 | SDM630 shared SoC layer | Not found. Checked EDK2 source has SDM660 but no SDM630 package; only individually matching GIC, timer, and SDHCI facts support limited reuse. | Define a new SDM630 layer from pinned primary sources, or establish a compatible upstream package before selecting reusable code. |
 | Amber board configuration and image | Not started; UEFI FD runtime address/size, full memory ownership, and boot-image settings are not verified. | Fill sourced fields only after resolving the map and active boot inputs; then host-build and inspect the image before any device boot experiment. |
@@ -491,14 +491,50 @@ UniXNU reports `MH_EXECUTE`, `native-only`, `prelink_skipped: true`, and
 definition of `arm64_platform_sleep_hook` to link.
 
 The XNU source's `ml_get_cpu_number()` masks and compares MPIDR Affinity0 and
-Affinity1. The live Amber IDs (`0x0–0x3`, `0x100–0x103`) fit that lookup. In
-this build, `HAS_CLUSTER` is not enabled; the inherited BCM2837-specific
-reset-vector patch is what retains Affinity1, and its one-cluster XNU
-configuration combines all same-type CPUs into one scheduler cluster. The
-observed homogeneous eight-core Cortex-A53 layout does not currently require
-separate performance/efficiency types. This is source-level compatibility
-evidence, not proof that PSCI `CPU_ON`, GIC redistributors, or all eight cores
-work on Amber.
+Affinity1. The live Amber IDs (`0x0–0x3`, `0x100–0x103`) fit that lookup. A
+read-only Android runtime check reports eight online CPUs. Linux logical CPUs
+0–3 map to MPIDRs `0x100–0x103` and its `physical_package_id=1`; logical CPUs
+4–7 map to MPIDRs `0x0–0x3` and `physical_package_id=0`. Both groups expose
+core IDs 0–3 and singleton thread-sibling lists. The live FDT marks all eight
+nodes `arm,armv8`, so available evidence points to two four-core physical
+Affinity1 groups with one CPU implementation type.
+
+In this XNU build, `HAS_CLUSTER` is not enabled. The reset-vector patch must
+still retain Affinity1 to find each CPU's boot data. However, XNU's generic
+topology parser then groups by CPU cluster type, not physical Affinity1; with
+all cores `CLUSTER_TYPE_SMP`, `MAX_CPU_CLUSTERS=1` produces one logical
+scheduler cluster. Enabling `HAS_CLUSTER` solely to expose the two physical
+groups is not safe: pinned XNU also gates Apple-specific IPI targeting,
+cluster power and CPU override paths on that macro. Whether one XNU scheduler
+cluster is adequate for these two Qualcomm clusters remains open and requires
+review of the SDM630 interconnect/cache and power topology.
+
+Android's live FDT identifies PSCI 1.0 via SMC. Its kernel log says PSCIv1.0
+was detected, standard PSCI v0.2 function IDs are used, and eight processors
+were activated. This verifies Android's CPU bring-up only; it does not verify
+XNU or the UEFI handoff path. The Linux PMU driver reports seven counters
+available. The [Cortex-A53 TRM](https://documentation-service.arm.com/static/6040c321ee937942ba301626)
+specifies six event counters plus a cycle counter, consistent with that log.
+The scratch XNU machine config therefore sizes `CORE_NCTRS` to seven, but this
+candidate build disables `CONFIG_CPU_COUNTERS`; no XNU PMU access is validated
+or enabled.
+
+The same TRM says `CPUECTLR_EL1.SMPEN` must be set before enabling the data
+cache for coherent access between cores. Android's successful eight-core
+operation shows some stage establishes coherency, but does not identify
+whether that is Qualcomm firmware, Linux, or both. The pinned XNU source and
+closest public Yandex Linux source do not contain a matching SMPEN setup
+reference in the inspected startup paths. The actual register state at UEFI
+handoff is unknown; before XNU turns on data cache on each core, the port must
+source and implement that initialization or prove it is already set per core.
+These observations improve the startup requirements, but are not proof that
+PSCI `CPU_ON`, GIC redistributors, or XNU start-up work on Amber.
+
+The closest public board-specific [Yandex Linux source](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/tree/612b7ce2c1039b9a099a417e33fa6a4e6ac44dca)
+uses generic `__cpu_setup` for primary and secondary processors. At that
+revision, the inspected `head.S`, `proc.S`, and `smp.c` paths did not contain
+an SMPEN register write. This is a negative search in the 4.4.205 reference,
+not proof about the installed 4.4.206 kernel or Qualcomm firmware.
 
 The prototype patch is scoped by the temporary Amber SoC series, but its source
 changes still use the inherited BCM2837 machine block and `BCM2837` assembly
@@ -535,19 +571,27 @@ exported board header, and assigned an SDM630 Affinity1 reset-vector branch.
 `installhdrs` and the full `build` target completed with
 `MACHINE_CONFIGS=SDM630`. The native output is an 18,803,032-byte arm64
 Mach-O (SHA-256
-`2073675fb2ced893e2371e74a92252ae71e6f5e03ee4256d48519bb3535a57d2`). Its
+`d6093ec65fe498507582680df265404749ad417bc0985cb46f98c13acf6e8a2a`). Its
 `start.o` record carries `ARM64_BOARD_CONFIG_SDM630`, and disassembly confirms
 the reset-vector MPIDR mask is `0xffff`.
 
 This is build-system feasibility evidence, not a board kernel. The temporary
-`MASTER` copies the BCM2837 kernel feature set; `NO_MONITOR`, the provisional
-PMU counter capacity, and several processor header defines need review against
-pinned XNU and Qualcomm/Arm sources. No PSCI, GIC, interrupt, timer, memory,
-platform-power or UEFI handoff implementation is included. The artifact has
-not been prelinked or booted. The draft patch applies after
+`MASTER` copies the BCM2837 kernel feature set; `NO_MONITOR`, processor header
+defines, and XNU's topology model for two homogeneous physical clusters need
+review against pinned XNU and Qualcomm/Arm sources. `CORE_NCTRS=7` is a
+compile-time size consistent with the Cortex-A53 counter inventory, but the
+candidate config sets `CONFIG_CPU_COUNTERS=0`, so no PMU implementation is
+claimed. No PSCI, GIC, interrupt, timer, memory, platform-power or UEFI
+handoff implementation is included. The artifact has not been prelinked or
+booted. The draft patch applies after
 [`amber-smp.patch`](../drafts/amber-smp.patch) to the current pinned source
 patch baseline, but the normal UniXNU driver cannot select it yet: the pinned
 build script and profile still hardcode the BCM2837 target and output paths.
+
+The current connected-device check was read-only. It confirmed the live FDT
+PSCI SMC interface, two Linux four-core groups, eight online CPUs, and the
+kernel's seven-counter PMU report. It did not enter fastboot or recovery, boot
+an image, write partitions, or capture a pre-OS firmware memory map.
 
 ## Minimal Amber ADT-input prototype
 

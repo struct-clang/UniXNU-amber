@@ -14,7 +14,7 @@ They are not an Amber configuration and have not been validated on Amber.
 | Android boot image | Active slot verified against matching OTA | The active 64 MiB `boot_b` partition is the matching 2020-07-24 OTA boot image followed by zero padding. The live FDT differs from its stored Amber FDT only in splash size. |
 | Memory reservations | Post-handoff layout verified; pre-handoff map probe host-built | Android reports the `0x000ff000` splash-to-DFPS gap as System RAM after handoff. Its earlier owner remains unknown. The opt-in DarwinBoot map diagnostic compiles against pinned EDK2, but still needs a supported firmware launch and on-device capture. |
 | Minimal ADT inputs | Host prototype compiled | [`drafts/amber-platform-minimal.dts`](drafts/amber-platform-minimal.dts) compiles and generates an ADT with eight CPUs, PSCI SMC, and the live GIC registers; it is not a full board tree. |
-| Amber XNU kernel work | Experimental SDM630 XNU target host-built | A scratch XNU tree links an arm64 kernel under `MACHINE_CONFIGS=SDM630`, with an eight-CPU slot and Affinity1 reset-vector path. UniXNU’s regular build pipeline still selects BCM2837; platform hooks, prelink and device boot remain unimplemented. |
+| Amber XNU kernel work | Experimental SDM630 XNU target host-built | A scratch XNU tree links an arm64 kernel under `MACHINE_CONFIGS=SDM630`, with eight CPUs and an Affinity1 reset-vector path. Live Android maps those CPUs to two four-core Affinity1 groups. UniXNU’s regular build pipeline still selects BCM2837; platform hooks, prelink and device boot remain unimplemented. |
 | Bootloader readout | Documented | Fastboot reports `kernel: uefi`, `unlocked: yes`, `secure: yes`, and A/B slots with B active. |
 | iOS boot on Amber | Not tested | No Amber iOS image has been built or booted; no bootloader settings or partitions have been changed. |
 | iOS user interface on Amber | Not tested | No iOS image has been built or booted on this phone. |
@@ -32,8 +32,9 @@ number or account data is recorded here.
 
 1. Add end-to-end SDM630 machine selection to the pinned UniXNU XNU build
    path, then move the CPU-start prototype into a pinned SDM630 SoC layer.
-   Define the sourced `ArmCpu` platform hook and keep sleep disabled until its
-   wake path is implemented.
+   Resolve XNU's topology model, add Cortex-A53 SMPEN initialization or verify
+   firmware ownership, define the sourced `ArmCpu` platform hook and keep
+   sleep disabled until its wake path is implemented.
 2. Determine which pre-kernel stage changes the stored splash reservation and
    capture the UEFI memory map/HOB before OS handoff; the live Android map only
    establishes that the gap is System RAM after handoff.

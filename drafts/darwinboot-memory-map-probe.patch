@@ -1,6 +1,6 @@
 --- a/drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c
 +++ b/drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c
-@@ -1113,6 +1113,20 @@
+@@ -1113,6 +1113,21 @@
      Status = gBS->GetMemoryMap (&MapSize, Map, &Key, &Stride, &Version);
      if (EFI_ERROR (Status)) {
        if (Attempt == 0) { goto Fail; }
@@ -11,10 +11,11 @@
 +    // accidentally consume memory the firmware still owns.
 +    if (DarwinBootArgDisabled (CommandLine, "darwinboot-memory-map-probe=1")) {
 +      for (Index = 0, Offset = 0; Offset + Stride <= MapSize; Index++, Offset += Stride) {
-+        Descriptor = (EFI_MEMORY_DESCRIPTOR *)((UINT8 *)Map + Offset);
 +        Print (L"DARWINBOOT: map[%lu] type=%u base=0x%lx pages=0x%lx attr=0x%lx\n",
-+               (UINT64)Index, Descriptor->Type, Descriptor->PhysicalStart,
-+               Descriptor->NumberOfPages, Descriptor->Attribute);
++               (UINT64)Index, ((EFI_MEMORY_DESCRIPTOR *)((UINT8 *)Map + Offset))->Type,
++               ((EFI_MEMORY_DESCRIPTOR *)((UINT8 *)Map + Offset))->PhysicalStart,
++               ((EFI_MEMORY_DESCRIPTOR *)((UINT8 *)Map + Offset))->NumberOfPages,
++               ((EFI_MEMORY_DESCRIPTOR *)((UINT8 *)Map + Offset))->Attribute);
 +      }
 +      Print (L"DARWINBOOT: memory-map probe complete; firmware retained\n");
 +      Status = EFI_ABORTED;

@@ -408,12 +408,19 @@ does not enter XNU. The printed data is a point-in-time map snapshot; console
 output may change later map state, so it must not be described as the exact map
 accepted by a subsequent `ExitBootServices()`. A separate HOB-list dump would
 help explain XBL inputs but is not yet implemented. This diagnostic requires a
-host-built DarwinBoot component and a supported way to launch the UniXNU
-firmware/payload on Amber; neither has been tested on the phone. The
+supported way to launch the UniXNU firmware/payload on Amber; that path has not
+been tested on the phone. The
 unapplied implementation draft is
 [`drafts/darwinboot-memory-map-probe.patch`](../drafts/darwinboot-memory-map-probe.patch).
-Its hunk applies cleanly to the pinned UniXNU DarwinBoot source, but it has not
-been compiled or run.
+It applies cleanly to pinned UniXNU commit
+`137740473de6ce9026484f69eb3c5d1703cf77ee` and was host-built against the
+matching `microsoft/mu_basecore` `release/202608` commit
+`cfb93724a06ff86ff5ba971413368a7809ee42a5`. The scratch AArch64 EFI driver
+was 38,912 bytes (SHA-256
+`6d58b3557ff70f3cfed7a281334305a067c8de7b7dd6f53b05035ee9b9069623`). This
+confirms source/build compatibility only: the diagnostic has not run in
+firmware or on Amber, and its point-in-time map may change after printing. A
+separate HOB-list dump remains unimplemented.
 
 ## Open porting checklist
 
@@ -421,7 +428,7 @@ been compiled or run.
 | --- | --- | --- |
 | Exact active Android DTB/DTBO source | Active `boot_b` exactly matches the matching OTA image. Its embedded Amber FDT is confirmed; the live FDT changes only the splash `reg` size. `dtb_idx`/`dtbo_idx` remain empty. | Identify the UEFI/ABL fixup or overlay that changes that property; compare against the pre-handoff FDT if accessible. |
 | Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff; earlier ownership remains open. | Capture the runtime UEFI memory map/HOB before OS handoff; do not treat post-handoff classification as pre-handoff evidence. |
-| Runtime UEFI memory map/HOB | Not exposed by Android (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). DarwinBoot calls `GetMemoryMap()` before `ExitBootServices()` but currently reports only coalesced excluded ranges when requested. | Apply and host-build [`drafts/darwinboot-memory-map-probe.patch`](../drafts/darwinboot-memory-map-probe.patch), then capture its output on Amber. Treat the HOB list as a separate follow-up. |
+| Runtime UEFI memory map/HOB | Not exposed by Android (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). The opt-in DarwinBoot map probe now applies to pinned UniXNU and host-builds against pinned Mu_Basecore; it has not run in firmware. | When the phone is available, launch the probe through a supported non-persistent path, record serial/console output, and keep the firmware in control. Add a separate HOB-list dump if the platform exposes the HOB pointer. |
 | XNU CPU startup | Amber's eight MPIDRs fit XNU's Affinity0/Affinity1 lookup. A first patch draft now links an eight-slot native kernel on the host. | Move [`drafts/amber-smp.patch`](../drafts/amber-smp.patch) into a pinned SDM630 layer, replace the inherited BCM2837 target, then verify PSCI CPU_ON and each CPU entry on Amber. |
 | Exact running kernel source revision | Binary identity is now verified against the matching OTA: 4.4.206, `-Amber@aosp+`, 2020-07-23 build time, and Amber/SDM630 config. Closest public board-specific source remains Yandex `lineage-17.1` commit `612b7ce2` (4.4.205, `-lineageos`); exact source commit is still unknown. | Locate a verifiable source archive or build manifest for this exact package; until then treat the public branch as the closest reference, not its exact source. |
 | SDM630 shared SoC layer | Not found. Checked EDK2 source has SDM660 but no SDM630 package; only individually matching GIC, timer, and SDHCI facts support limited reuse. | Define a new SDM630 layer from pinned primary sources, or establish a compatible upstream package before selecting reusable code. |

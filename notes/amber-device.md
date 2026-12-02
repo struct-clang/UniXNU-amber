@@ -202,6 +202,12 @@ entries:
 | UEFI FD | `0x9fc00000` | `0x00300000` | `BsData` |
 | UEFI Stack | `0x9ff90000` | `0x00040000` | `BsData` |
 
+The supplied ABL ELF header has entry address `0x9fa00000`; its loadable
+program segment also begins at `0x9fa00000` and declares `0x22000` bytes of
+memory. That agrees with the start of XBL's 2 MiB `ABOOT FV` entry. This is
+static agreement between the package's ABL image and XBL configuration, not a
+runtime measurement of how the current firmware populated that region.
+
 These are strings embedded in the supplied XBL image, including an entry named
 `UEFI FD`; they are not a captured live UEFI memory map or verified firmware
 HOB. The UEFI FD range is a candidate base/size for investigation, not an

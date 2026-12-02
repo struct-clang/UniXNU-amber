@@ -35,7 +35,7 @@ or boot claims into Amber files without independent Amber evidence.
 
 ## iOSOnAnd tracker
 
-- Tracker page: pending device entry creation at `https://hackios.appaiproxy.com/`.
+- Tracker page: [Yandex Phone](https://hackios.appaiproxy.com/device/yandex-phone).
 - Local preference: the user chose automatic status changes after phone boots,
   and automatic text progress or release posts. Media uploads still require
   asking each time.

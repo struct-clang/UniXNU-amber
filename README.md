@@ -35,6 +35,6 @@ hardware questions. No phone serial number or account data is recorded here.
 
 ## iOSOnAnd tracker
 
-The phone's current tracker page is linked from the root `AGENTS.md` once the
-tracker entry has been created. Tracker claims must point to public evidence
-and must match what has actually been observed.
+The phone's current page is [Yandex Phone on iOSOnAnd](https://hackios.appaiproxy.com/device/yandex-phone).
+Tracker claims must point to public evidence and must match what has actually
+been observed.

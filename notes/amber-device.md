@@ -16,9 +16,22 @@ flashed, or written to during inspection.
 | CPU hardware string | `Qualcomm Technologies, Inc SDM630` |
 | CPU cores | 8 × Cortex-A53, ARMv8-A |
 | Android | Android 10, LineageOS 17.1-based build |
+| Physical display mode | 1080 × 2160 |
+| Runtime graphics | Qualcomm Adreno 508, OpenGL ES 3.2 |
+| Touch input device | `himax-touchscreen`; ABS_MT X 0–1080, Y 0–2160, 10 slots |
 | Partition layout | A/B boot, system, and vendor entries are present in by-name listing |
 | AVB state | `orange` |
 | Bootloader lock | Unknown; inspected properties did not establish the lock state |
+
+## Read-only probe provenance
+
+The live values above were read over ADB without rebooting or changing the
+phone. Queries included `getprop` for product, board, and SoC properties;
+`cat /sys/devices/soc0/soc_id` and `machine`; `wm size`;
+`dumpsys SurfaceFlinger` filtered for GLES; and `getevent -lp` for input-device
+names and capabilities. `getevent -lp` lists metadata only; no touch events
+were collected. The normal shell was denied access to
+`/proc/device-tree/compatible`, so it was left unread.
 
 The Android `sdm660` platform property and the CPU's `SDM630` hardware string
 are both retained as observations. The live sysfs identity (`soc_id=318`,

@@ -606,6 +606,20 @@ booted. The draft patch applies after
 patch baseline, but the normal UniXNU driver cannot select it yet: the pinned
 build script and profile still hardcode the BCM2837 target and output paths.
 
+Inspection of the pinned UniXNU checkout narrows that integration work. In
+`scripts/build-xnu-4k-baseline.sh`, `MACHINE_CONFIGS=BCM2837` is fixed in both
+the header and kernel builds. `DEVELOPMENT_ARM64_BCM2837` is also embedded in
+the compile-record gate, object-directory cleanup and mode stamps, while the
+linked output is named `mach.development.bcm2837.unstripped`. The Python driver
+`scripts/unixnu/kernel.py` separately looks for the BCM2837 `startup.o.json`
+record, and the iPadOS 17 profile's prelink input names the BCM2837 kernel
+artifact. Therefore adding `SDM630` to XNU's own `MACHINE_CONFIGS` list is not
+enough: the selected machine must flow from an OS/board profile into both
+build passes, all cache and compile-record paths, and the profile's kernel
+input path. The current profiles contain no machine selector. Keep
+BCM2837 as the default for existing devices while adding the Amber selection;
+do not rename or overwrite its current outputs.
+
 The current connected-device check was read-only. It confirmed the live FDT
 PSCI SMC interface, two Linux four-core groups, eight online CPUs, and the
 kernel's seven-counter PMU report. It did not enter fastboot or recovery, boot
@@ -632,7 +646,7 @@ UEFI/HOB inputs; generated binary files remain outside Git.
 
 ## Progress estimate
 
-About 85% of the pre-port investigation is complete. This is a rough estimate
+About 80% of the pre-port investigation is complete. This is a rough estimate
 against the requested research criteria, not a percentage of a working iOS
 port. The device identity, active boot image, live CPU/PSCI/GIC/timer inputs,
 post-handoff memory map, closest Android kernel source, and current UniXNU
@@ -641,6 +655,9 @@ runtime UEFI/HOB memory map, resolution of the display-gap owner before OS
 handoff, exact Android source provenance, and a sourced SDM630 layer. Host
 XNU work has started with an Amber CPU-start patch prototype, but a complete
 Amber platform layer, board profile and device verification remain outstanding.
+The regular UniXNU machine-selection path is also still BCM2837-only. The
+estimate covers research and scoping; it does not mean 80% of the kernel port
+has been implemented.
 
 Raw vendor firmware and full device-tree dumps remain outside Git and the
 tracker. Keep observations, hypotheses and unknowns separate in every new

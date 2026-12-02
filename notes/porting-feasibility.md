@@ -150,6 +150,15 @@ installed kernel. It remains the closest identified public board-specific
 source. A derivative, private source tree, or local build change is possible,
 but no exact source commit has been established.
 
+A current remote-reference check of the public `vm03` and `Igor1974` mirrors
+found only older Amber branches whose Makefiles report 4.4.181, with no
+public 4.4.206 Amber branch in those mirrors. For example, their
+[`android-9.0`](https://github.com/vm03/android_kernel_yandex_sdm660/blob/android-9.0/Makefile)
+and
+[`lineage-16.0`](https://github.com/Igor1974/android_kernel_yandex_sdm660/blob/lineage-16.0/Makefile)
+trees report 4.4.181. This check is bounded to those public repositories and
+does not rule out an unpublished build tree or another mirror.
+
 ## Boot-chain implications
 
 Fastboot on the live handset reports `kernel: uefi`. This confirms that the

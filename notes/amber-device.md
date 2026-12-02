@@ -24,10 +24,12 @@ bootloader settings or partitions were changed.
 | Live eMMC boot controller | `qcom,sdhci-msm-v5`; host `0x0c0c4000/0x1000`, command queue `0x0c0c5000/0x1000`, SPIs 110 and 112, 8-bit bus |
 | Live display panel selector | Linux boot arguments select HX83112A Truly 1080p video configuration; the physical module remains unverified |
 | Live display splash reservation | `0x9d400000/0x02300000` (base/size) |
-| Android runtime | Release 10, SDK 29; display ID `Optimized-LineageOS-17.1-Version-`; build type `userdebug` |
-| Android fingerprint metadata | `Yandex/Amber/Amber:9/8710.2.A.0031.20190808/08081733:user/release-keys`; its Android 9 tag conflicts with runtime release 10 and is treated as base/build metadata, not the running OS version |
+| Android runtime | Release 10, SDK 29; `ro.lineage.version=Optimized-LineageOS-17.1-20200724-Version`; display ID `Optimized-LineageOS-17.1-Version-`; build type `userdebug` |
+| Android fingerprint metadata | `ro.build`, `ro.bootimage`, `ro.vendor`, and `ro.system` fingerprints all report `Yandex/Amber/Amber:9/8710.2.A.0031.20190808/08081733:user/release-keys`; their Android 9 tag conflicts with runtime release 10 and is treated as inherited/base metadata |
 | Android security patch property | `2020-07-05` |
 | Linux kernel | `4.4.206-Amber@aosp+`, AArch64; build date `2020-07-23` |
+| Active boot properties | `ro.boot.bootdevice=c0c4000.sdhci`; `ro.boot.slot_suffix=_b`; `ro.boot.verifiedbootstate=orange` |
+| DTB/DTBO index properties | `ro.boot.dtb_idx` and `ro.boot.dtbo_idx` are empty; this alone does not establish that no overlay or selection mechanism was used |
 | Physical display mode | 1080 × 2160 |
 | Runtime graphics | Qualcomm Adreno 508, OpenGL ES 3.2 |
 | Touch input device | `himax-touchscreen`; ABS_MT X 0–1080, Y 0–2160, 10 slots |
@@ -69,6 +71,43 @@ tag (`Yandex/Amber/Amber:9/...`) while `ro.build.version.release` reports 10.
 Treat the fingerprint as inherited/base build metadata; it is not evidence
 that the currently running OS is Android 9. `adb shell id` reported UID 2000
 (`shell`), so this pass used no root access.
+
+A follow-up unprivileged property read returned `ro.lineage.version` as
+`Optimized-LineageOS-17.1-20200724-Version`. The `ro.bootimage`, `ro.vendor`,
+and `ro.system` fingerprints match the Android 9 Yandex fingerprint above.
+`ro.boot.bootdevice` is `c0c4000.sdhci`, consistent with the live eMMC host at
+`0x0c0c4000`; `ro.boot.slot_suffix` is `_b`, and
+`ro.boot.verifiedbootstate` is `orange`. The `ro.boot.dtb_idx` and
+`ro.boot.dtbo_idx` properties are empty, which does not rule out a bootloader
+FDT edit or another overlay-selection path.
+
+The by-name `boot_b` entry is a symlink to `/dev/block/mmcblk0p13`. The normal
+ADB shell could list that link but could not read even its first 4096-byte
+header (`dd`: `Permission denied`); no partition bytes were received. The same
+shell could not read the kernel log (`dmesg: klogctl: Permission denied`). A
+fresh `adb root` attempt returned `ADB Root access is disabled by system
+setting`; no setting or privilege state was changed. Thus the active `boot_b`
+image hash could not be verified directly from this shell.
+
+The public SourceForge listing contains
+[`lineage-Optimized-LineageOS-17.1-20200724-Version.zip`](https://sourceforge.net/projects/amber-unofficial/files/10/),
+dated 2020-07-24. Its name exactly matches the live `ro.lineage.version`.
+Only the OTA metadata and boot partition payload ranges were retrieved. The
+boot partition was reconstructed locally and its SHA-256
+`a576d81d16a91948583a6fdbbec7ddc8a736669307e294d9a9b79af1d3374e22`
+matches the digest in the OTA manifest. No full OTA or extracted boot image
+was added to this repository.
+
+The reconstructed boot image's compressed kernel reports
+`4.4.206-Amber@aosp+` and build time `Thu Jul 23 22:45:34 MSK 2020`, matching
+the live `uname -r` and `uname -v`. Its embedded kernel configuration sets
+`CONFIG_ARCH_SDM630=y`, `CONFIG_MACH_YANDEX_AMBER=y`, and
+`CONFIG_LOCALVERSION="-Amber@aosp"`. Of 79 valid FDT blobs in that kernel
+image, one has model `Qualcomm Technologies, Inc. SDM 630 PM660 + PM660L MTP`
+and compatibles `qcom,sdm630-mtp`, `qcom,sdm630`, and `qcom,mtp`, matching
+the live device-tree identity. This is strong evidence that the OTA boot
+image belongs to the running build. However, the active `boot_b` partition
+could not be read, so its exact bytes and selected DTB are not proven.
 
 Rooted debugging was temporarily enabled for read-only access to the live
 device-tree memory properties. Root `#address-cells` and `#size-cells` both

@@ -137,12 +137,73 @@ configuration. This still does not establish the physical panel or Himax
 assembly variant. Treat these GPIO and panel values as source-backed
 candidates for review, not yet as Amber UniXNU board settings.
 
+The installed Android build reports `ro.lineage.version` as
+`Optimized-LineageOS-17.1-20200724-Version` and the running kernel as
+`4.4.206-Amber@aosp+`. The public Yandex kernel `lineage-17.1` branch currently
+ends at commit
+[`612b7ce2`](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/tree/612b7ce2c1039b9a099a417e33fa6a4e6ac44dca),
+dated 2020-04-06. At that commit the kernel Makefile says 4.4.205 and the
+Amber defconfig sets `CONFIG_LOCALVERSION="-lineageos"`. The installed build
+is one stable patch version newer and has the different suffix
+`-Amber@aosp+`; the public branch tip therefore is not an exact match for the
+installed kernel. It remains the closest identified public board-specific
+source. A derivative, private source tree, or local build change is possible,
+but no exact source commit has been established.
+
 ## Boot-chain implications
 
 Fastboot on the live handset reports `kernel: uefi`. This confirms that the
-bootloader exposes that variable; it does not establish the Android boot-image
-header requirements, the physical firmware-volume address and size, support
-for `fastboot boot`, or compatibility with a custom UEFI image.
+bootloader exposes that variable; by itself it does not establish how a custom
+UEFI image must be loaded, the physical firmware-volume address and size,
+support for `fastboot boot`, or compatibility with a UniXNU image.
+
+The running Android properties report `ro.boot.bootdevice=c0c4000.sdhci` and
+`ro.boot.slot_suffix=_b`, consistent with the live eMMC host at `0x0c0c4000`
+and active slot B. The by-name `boot_b` link resolves to
+`/dev/block/mmcblk0p13`, but an unprivileged 4096-byte header read is denied.
+`ro.boot.dtb_idx` and `ro.boot.dtbo_idx` are empty; that does not prove there
+was no bootloader FDT edit or overlay. `dmesg` access is also denied to the
+normal shell. The phone's system setting currently disables `adb root`, so
+the active boot partition cannot be hashed through the available ADB shell.
+
+### Matching Android 10 OTA boot image
+
+The public [Amber SourceForge directory](https://sourceforge.net/projects/amber-unofficial/files/10/)
+lists `lineage-Optimized-LineageOS-17.1-20200724-Version.zip`, dated
+2020-07-24. That package name exactly matches the live
+`ro.lineage.version`. Its boot partition was reconstructed from ranged OTA
+payload data without downloading the full package; the reconstructed image's
+SHA-256 `a576d81d16a91948583a6fdbbec7ddc8a736669307e294d9a9b79af1d3374e22`
+matches the `new_partition_info` digest in the OTA manifest. The
+reconstructed kernel reports `4.4.206-Amber@aosp+` and build time
+`Thu Jul 23 22:45:34 MSK 2020`, matching the phone's live `uname -r` and
+`uname -v`. The Android boot image uses header version 0 and 4096-byte pages;
+its kernel and ramdisk are 38,489,060 and 10,434,460 bytes respectively.
+Its embedded kernel configuration sets
+`CONFIG_ARCH_SDM630=y`, `CONFIG_MACH_YANDEX_AMBER=y`, and
+`CONFIG_LOCALVERSION="-Amber@aosp"`.
+
+Scanning the reconstructed kernel image found 79 valid FDT blobs and one
+matching Amber model and compatible tuple: `Qualcomm Technologies, Inc. SDM
+630 PM660 + PM660L MTP`, `qcom,sdm630-mtp`, `qcom,sdm630`, and `qcom,mtp`.
+Its reserved-memory nodes use splash `0x9d400000/0x023ff000` and DFPS
+`0x9f7ff000/0x1000`, matching the Yandex base DTS and XBL's 36 MiB display
+span. The exact build property, kernel release/build time, configuration, and
+unique matching model make this OTA the strongest identified source for the
+running Android build. They do not prove the bytes currently stored in
+`boot_b` or the FDT selected at boot, because that partition could not be
+read.
+
+The live FDT still reports splash `0x9d400000/0x02300000` and DFPS
+`0x9f7ff000/0x1000`. Compared with the matching OTA tree, the live tree reduces
+the splash node by `0x000ff000`, leaving the interval
+`0x9f700000–0x9f7fefff` unnamed by these two nodes. The OTA image explains
+the source-tree/XBL 36 MiB split, but not the live FDT change. A bootloader
+fixup, a different active boot image, or another FDT transformation remains
+possible; no current evidence distinguishes them. The 1 MiB interval must
+remain unassigned until the active FDT source and runtime firmware memory map
+are established. The unprivileged by-name listing exposes no `dtbo` entry,
+which narrows but does not conclusively rule out an overlay path.
 
 UniXNU's documented device flow still builds a device-specific Mu-Silicium
 firmware volume and packages it with BootShim, a firmware device tree and a
@@ -214,6 +275,23 @@ See the official
 [UEFI firmware integration guide](https://unixnu.com/porting/uefi-firmware)
 and [bring-up stages](https://unixnu.com/porting/bring-up).
 
+The matching OTA's embedded kernel configuration also has no enabled
+`CONFIG_EFI` entry; the live Android kernel exposes no `/sys/firmware/efi`
+directory. Therefore Android cannot provide a retrospective copy of the
+firmware's UEFI memory map through this kernel interface. UEFI specifies that
+the loader obtains the current map with `GetMemoryMap()` before calling
+`ExitBootServices()`; after that handoff, the boot-services map is no longer
+available as a callable firmware service. See the official
+[UEFI Boot Services specification](https://uefi.org/specs/UEFI/2.10/07_Services_Boot_Services.html).
+The UniXNU integration guide requires a device-specific Mu-Silicium firmware
+volume and BootShim with the firmware base and exact size. A later safe
+diagnostic should therefore call `GetMemoryMap()` in the UEFI loader before
+the OS handoff and record only the descriptor types and ranges. Whether the
+stock ABL can launch a standalone diagnostic EFI application, and what
+display or serial path it would have, is not established. The candidate
+`0x9fc00000/0x00300000` XBL FD range is evidence for a comparison, not a
+verified UniXNU firmware placement.
+
 The bootloader variable is encouraging because it suggests a UEFI-based
 interface in the stock boot chain, but it does not remove the need for an
 Amber-specific firmware port. The correct next milestone is a host-built Amber
@@ -231,6 +309,7 @@ yet been booted through `fastboot boot` on this device.
 | What panel/touch source is selected for Amber Android? | The live boot arguments select HX83112A Truly 1080p video configuration; the physical panel and Himax assembly variants remain unconfirmed. |
 | Which bootloader partitions are exposed by name? | `xbl_a`/`xbl_b` and `abl_a`/`abl_b`; no standalone `uefi` label. Active `xbl_b` matches the package image plus zero padding; `xbl_a` was not checked. |
 | Can ADB read those partitions as root? | Rooted debugging was temporarily enabled for read-only XBL hashing and selected memory properties, then turned off. The normal shell is UID 2000. |
+| Can the current unprivileged shell inspect the active boot image? | No. `boot_b` links to `/dev/block/mmcblk0p13`, but reading its first 4096 bytes returns `Permission denied`. |
 | Can fastboot fetch the active XBL for comparison? | No. With slot `b` active, `fastboot fetch xbl_b` returned `Device does not support fetch command`; no partition data transferred. |
 | What does fastboot report? | Product `Yandex_Phone`; `kernel: uefi`; `unlocked: yes`, `secure: yes`; A/B slots with B active; both boot partitions are 64 MiB. The kernel variable alone does not prove a custom UEFI or UniXNU boot path. |
 | Does the `kernel: uefi` variable mean UniXNU can boot now? | No. An Amber Mu-Silicium firmware volume, matching BootShim and boot-image inputs, board device tree and payload path remain unbuilt. |
@@ -239,19 +318,21 @@ yet been booted through `fastboot boot` on this device.
 | Has UniXNU booted on Amber? | No. No Amber image exists yet, and `fastboot boot` has not been tried. |
 | Is the handset currently available over ADB? | Yes. The live tree reports `qcom,sdm630-mtp`, `qcom,sdm630`, and `qcom,mtp`; rooted debugging is off and the shell is back to UID 2000. |
 
-## Next investigation
+## Open porting checklist
 
-1. Compare the shared SDM660 EDK2 source with Amber's SDM630 DTS and vendor
-   interfaces to identify reusable code; if no compatible SoC profile exists,
-   define the scope of a new SDM630 shared layer.
-2. Resolve the one-MiB mismatch between the XBL display reservation and the
-   live device-tree splash reservation; obtain the runtime firmware HOB if
-   available. The active XBL is matched, but no live UEFI memory map was
-   captured. Verify the stock boot-image header with UniXNU's image builder
-   before selecting board values.
-3. Keep raw vendor firmware and device-tree files out of Git and the tracker.
-4. Create an Amber board configuration only after the SoC source and boot-chain
-   inputs are sourced and reviewed; build before attempting a temporary boot.
+| Item | Status | Next concrete step |
+| --- | --- | --- |
+| Exact active Android DTB/DTBO source | Strong OTA candidate identified: matching release package, exact running kernel version/build time/config, and one exact-model FDT. Direct `boot_b` hash remains unverified because `adb root` is disabled by the phone's system setting; `dtb_idx`/`dtbo_idx` are empty. | If device-owner settings later make a read-only partition check available, hash active `boot_b`; otherwise retain the OTA as a high-confidence source candidate and the exact installed bytes as unknown. |
+| Ownership of the `0x000ff000` display gap | Open. Matching OTA DTB and XBL reserve the 36 MiB display span as splash `0x23ff000` plus final-page DFPS; the live FDT shrinks splash to `0x2300000`, leaving the preceding `0xff000` unnamed. | Identify what transforms or replaces the OTA FDT and capture the runtime UEFI memory map/HOB before assigning the interval. |
+| Runtime UEFI memory map/HOB | Not available through the current Android shell; `/sys/firmware/efi` was absent and `dmesg` is permission-restricted. | Determine whether the stock UEFI exposes `GetMemoryMap` to a small diagnostic EFI application or UniXNU loader; review the temporary-boot path and its risk before using it. |
+| Exact running kernel source revision | Binary identity is now verified against the matching OTA: 4.4.206, `-Amber@aosp+`, 2020-07-23 build time, and Amber/SDM630 config. Closest public board-specific source remains Yandex `lineage-17.1` commit `612b7ce2` (4.4.205, `-lineageos`); exact source commit is still unknown. | Locate a verifiable source archive or build manifest for this exact package; until then treat the public branch as the closest reference, not its exact source. |
+| SDM630 shared SoC layer | Not found. Checked EDK2 source has SDM660 but no SDM630 package; only individually matching GIC, timer, and SDHCI facts support limited reuse. | Define a new SDM630 layer from pinned primary sources, or establish a compatible upstream package before selecting reusable code. |
+| Amber board configuration and image | Not started; UEFI FD runtime address/size, full memory ownership, and boot-image settings are not verified. | Fill sourced fields only after resolving the map and active boot inputs; then host-build and inspect the image before any device boot experiment. |
+| UniXNU boot stages on Amber | Not tested. No Amber image has been booted. | Prepare a reviewed, non-persistent boot plan after a valid board image exists; record stage logs before updating tracker statuses. |
+
+Raw vendor firmware and full device-tree dumps remain outside Git and the
+tracker. Keep observations, hypotheses and unknowns separate in every new
+entry.
 
 UniXNU's [device repository guide](https://unixnu.com/porting/device-repository)
 requires a board configuration, device tree, source pins, and a complete

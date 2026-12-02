@@ -168,11 +168,21 @@ The public Yandex `lineage-17.1` SDM630 base DTS defines `splash_region` at
 `0x9f7ff000`. Together they span exactly `0x02400000`, matching the XBL
 `Display Reserved` length. The live properties on this phone instead report
 `splash_region` size `0x02300000` and the same 4 KiB DFPS block, leaving an
-unlabeled `0x000ff000` gap. The live compatible tuple is
-`qcom,sdm630-mtp`, `qcom,sdm630`, `qcom,mtp`, which confirms the MTP tree family
-but not its exact source revision. The size difference therefore remains
-attributable to an unknown source revision or runtime overlay. Source:
-[Yandex SDM630 base DTS](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/sdm630.dtsi#L408-L415).
+unlabeled `0x000ff000` gap.
+
+Two public Qualcomm source snapshots show different reservation layouts. The
+[Google kernel `sdm630.dtsi` change](https://android.googlesource.com/kernel/msm.git/%2B/e38998faf70429357419a02f5850ceefe9e887b6%5E1..e38998faf70429357419a02f5850ceefe9e887b6/)
+changed a 36 MiB splash region to `0x023ff000` plus the final 4 KiB DFPS page;
+the public Yandex DTS uses that latter layout. A separate
+[AOSP SDM660 common DTS snapshot](https://android.googlesource.com/kernel/msm-extra/devicetree/%2B/refs/tags/android-s-v2-beta-1_r0.5/qcom/sdm660.dtsi#439)
+defines a `0x02300000` splash region and a 1 MiB DFPS region at
+`0x9f700000`. The live tree combines the 35 MiB splash size from that SDM660
+snapshot with the final-page DFPS address from the newer SDM630 layout. This
+is consistent with differing source layering, source revision, or an overlay,
+but it does not identify which produced the loaded tree. The live compatible
+tuple (`qcom,sdm630-mtp`, `qcom,sdm630`, `qcom,mtp`) identifies the MTP tree
+family only. The `0x000ff000` gap remains unlabeled and must not be treated as
+free memory or assigned to firmware without further evidence.
 
 The ABL and XBL images contain `YandexPhone1` and `YANDEX LLC` identity strings,
 and XBL includes the build label `BOOT.XF.1.4-00270-S660LZB-2` under an `8710`

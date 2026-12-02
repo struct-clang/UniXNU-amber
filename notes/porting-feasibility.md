@@ -177,12 +177,25 @@ The public Yandex `lineage-17.1` SDM630 base DTS defines a
 `0x02300000` for splash and the same 4 KiB DFPS range, leaving `0x000ff000`
 between them. A read-only live-tree dump confirms compatible values
 `qcom,sdm630-mtp`, `qcom,sdm630`, and `qcom,mtp`, but these do not identify the
-exact source revision. The cause of the one-MiB difference remains unknown.
+exact source revision.
+
+Public Qualcomm snapshots offer a plausible source-layering clue. A
+[Google kernel SDM630 DTS change](https://android.googlesource.com/kernel/msm.git/%2B/e38998faf70429357419a02f5850ceefe9e887b6%5E1..e38998faf70429357419a02f5850ceefe9e887b6/)
+changed a 36 MiB splash region to `0x023ff000` plus the final 4 KiB DFPS
+page; the public Yandex base DTS has that layout. A separate
+[AOSP SDM660 common DTS snapshot](https://android.googlesource.com/kernel/msm-extra/devicetree/%2B/refs/tags/android-s-v2-beta-1_r0.5/qcom/sdm660.dtsi#439)
+uses a `0x02300000` splash range and a 1 MiB DFPS region at `0x9f700000`.
+The live tree combines the 35 MiB splash size seen in that SDM660 snapshot
+with the final-page DFPS address seen in the newer SDM630 layout. This is
+consistent with differing source layering, source revision, or an overlay;
+the exact loaded input is unknown. The `0x000ff000` gap has no named
+reserved-memory node, and must not be treated as free or firmware memory.
+
 The kernel exposes `/sys/firmware/fdt` but no `/sys/firmware/efi` memory-map
 directory, so no runtime UEFI memory map/HOB was available to compare.
 Android reports 3,830,440 kB total memory and 163,840 kB CMA. Keep XBL values
-as candidates until the discrepancy and runtime UEFI memory map are resolved;
-do not use them as final board constants. See the
+as candidates until the runtime UEFI memory map and exact reservation ownership
+are established; do not use them as final board constants. See the
 [Yandex SDM630 base DTS](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/sdm630.dtsi#L408-L415).
 The package also contains `YandexPhone1` identity strings and an `8710` build
 path, broadly consistent with the phone's earlier fastboot version `8710-01`.

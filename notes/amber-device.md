@@ -11,6 +11,8 @@ flashed, or written to during inspection.
 | Model property | `YNDX-000SB` |
 | Codename | `Amber` |
 | Board platform property | `sdm660` |
+| SoC sysfs identity | `soc_id=318`, `machine=SDM630` |
+| `ro.soc.model` | Empty |
 | CPU hardware string | `Qualcomm Technologies, Inc SDM630` |
 | CPU cores | 8 × Cortex-A53, ARMv8-A |
 | Android | Android 10, LineageOS 17.1-based build |
@@ -19,8 +21,10 @@ flashed, or written to during inspection.
 | Bootloader lock | Unknown; inspected properties did not establish the lock state |
 
 The Android `sdm660` platform property and the CPU's `SDM630` hardware string
-are both retained as observations. The LineageOS Amber README identifies the
-handset as Qualcomm Snapdragon 630 (`sm630`), while its `BoardConfig.mk` sets
+are both retained as observations. The live sysfs identity (`soc_id=318`,
+`machine=SDM630`) agrees with the CPU hardware string and the LineageOS Amber
+README's Qualcomm Snapdragon 630 (`sm630`) identification. The Linux Qualcomm
+SoC ID table maps 318 to SDM630. The device's `BoardConfig.mk` sets
 `TARGET_BOARD_PLATFORM := sdm660` and uses a `kernel/yandex/sdm660` source
 directory. This supports the interpretation that `sdm660` is the Android BSP
 platform label; it does not change the device tree's Snapdragon 630 identity.
@@ -39,9 +43,9 @@ using them as implementation constants. Public tree data references `qcwcn`
 Wi-Fi and `cherokee` Bluetooth stacks; those labels do not identify exact radio
 parts.
 
-The exact display panel and Wi-Fi combo chip remain unknown. A later
-`adb devices -l` check found no device attached, so no additional live device
-tree data was collected in this session.
+The exact display panel and Wi-Fi combo chip remain unknown. The normal ADB
+shell could not read `/proc/device-tree/compatible`; no elevated access was
+used and no raw device-tree files were copied.
 
 ## Porting references
 

@@ -5,10 +5,12 @@ boot result.
 
 ## Platform identity
 
-The connected-device inspection recorded the Android platform property as
-`sdm660` and the CPU hardware string as `Qualcomm Technologies, Inc SDM630`.
-The [LineageOS Amber README](https://github.com/LineageOS/android_device_yandex_Amber)
-identifies the handset as Snapdragon 630 (`sm630`). Its
+The live read-only ADB inspection recorded Android platform property `sdm660`,
+CPU hardware string `Qualcomm Technologies, Inc SDM630`, and sysfs identity
+`soc_id=318`, `machine=SDM630`. The Linux Qualcomm
+[SoC ID table](https://lkml.iu.edu/hypermail/linux/kernel/2006.2/08950.html)
+maps 318 to SDM630. The [LineageOS Amber README](https://github.com/LineageOS/android_device_yandex_Amber)
+also identifies the handset as Snapdragon 630 (`sm630`). Its
 [`BoardConfig.mk`](https://github.com/LineageOS/android_device_yandex_Amber/blob/lineage-18.1/BoardConfig.mk)
 sets `TARGET_BOARD_PLATFORM := sdm660` and points to `kernel/yandex/sdm660`.
 The best current reading is that `sdm660` names the Android BSP platform tree,
@@ -50,10 +52,11 @@ not proof that iOS runs on Amber.
 | Question | Finding |
 | --- | --- |
 | Is there an Amber-specific UniXNU port? | None found in the current UniXNU device registry. |
+| What does the live phone report for its SoC? | `soc_id=318`, `machine=SDM630`; the CPU hardware string also says SDM630. |
 | Is the SDM660 reference directly reusable? | Unknown. The Android BSP shares an `sdm660` label, but Amber's device sources identify Snapdragon 630. Hardware compatibility has not been established. |
 | Is an Amber `board.toml` ready to write? | No. The matching shared SoC source and board-level inputs have not been verified. |
 | Has UniXNU booted on Amber? | No boot has been attempted. |
-| Is the handset currently available over ADB? | No. A later `adb devices -l` check reported no devices attached. |
+| Is the handset currently available over ADB? | Yes, for read-only property queries. `/proc/device-tree/compatible` was denied to the normal shell user. |
 
 ## Next investigation
 

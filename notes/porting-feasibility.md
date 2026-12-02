@@ -383,13 +383,45 @@ Nothing has yet been booted through `fastboot boot` on this device.
 | Has UniXNU booted on Amber? | No. No Amber image exists yet, and `fastboot boot` has not been tried. |
 | Is the handset currently available over ADB? | The user reports that the phone is disconnected; the latest connection attempt returned “No route to host.” |
 
+## Pre-handoff UEFI map capture path
+
+The pinned UniXNU loader obtains the firmware map with `gBS->GetMemoryMap()`
+in `drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c`. Its last map query
+is immediately before `ExitBootServices()`; the loader retries if firmware
+rejects the map key. In normal operation it prints only a derived list of
+excluded ranges when the input ADT contains
+`/chosen/darwinboot-memory-excluded`. Those ranges combine all non-usable
+descriptors and gaps, so they do not retain each EFI memory type.
+
+The selected iPadOS 17.7.11/XNU 10063 profile does not include UniXNU's
+`window-memory-excluded-ranges` XNU patch (that patch is in the separate
+macOS 27.3/XNU 12377 profile). Therefore enabling the loader's exclusion-table
+property and then transferring control to the selected XNU would not be a safe
+memory-map diagnostic. The loader itself can derive the exclusion table, but
+XNU would not honor it.
+
+Safe diagnostic design: add an opt-in DarwinBoot argument that, immediately
+after the last `GetMemoryMap()` succeeds, prints each descriptor's type, start,
+page count and attributes, then returns an error through its existing
+`Fail` path before `ExitBootServices()`. This keeps firmware in control and
+does not enter XNU. The printed data is a point-in-time map snapshot; console
+output may change later map state, so it must not be described as the exact map
+accepted by a subsequent `ExitBootServices()`. A separate HOB-list dump would
+help explain XBL inputs but is not yet implemented. This diagnostic requires a
+host-built DarwinBoot component and a supported way to launch the UniXNU
+firmware/payload on Amber; neither has been tested on the phone. The
+unapplied implementation draft is
+[`drafts/darwinboot-memory-map-probe.patch`](../drafts/darwinboot-memory-map-probe.patch).
+Its hunk applies cleanly to the pinned UniXNU DarwinBoot source, but it has not
+been compiled or run.
+
 ## Open porting checklist
 
 | Item | Status | Next concrete step |
 | --- | --- | --- |
 | Exact active Android DTB/DTBO source | Active `boot_b` exactly matches the matching OTA image. Its embedded Amber FDT is confirmed; the live FDT changes only the splash `reg` size. `dtb_idx`/`dtbo_idx` remain empty. | Identify the UEFI/ABL fixup or overlay that changes that property; compare against the pre-handoff FDT if accessible. |
 | Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff; earlier ownership remains open. | Capture the runtime UEFI memory map/HOB before OS handoff; do not treat post-handoff classification as pre-handoff evidence. |
-| Runtime UEFI memory map/HOB | Not exposed by the Android kernel (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). Root dmesg and iomem are available but describe post-handoff state only. | Determine whether a legitimate loader path can log `GetMemoryMap()` descriptors before `ExitBootServices()`; first inspect available boot interfaces and implementation requirements. |
+| Runtime UEFI memory map/HOB | Not exposed by Android (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). DarwinBoot calls `GetMemoryMap()` before `ExitBootServices()` but currently reports only coalesced excluded ranges when requested. | Apply and host-build [`drafts/darwinboot-memory-map-probe.patch`](../drafts/darwinboot-memory-map-probe.patch), then capture its output on Amber. Treat the HOB list as a separate follow-up. |
 | Exact running kernel source revision | Binary identity is now verified against the matching OTA: 4.4.206, `-Amber@aosp+`, 2020-07-23 build time, and Amber/SDM630 config. Closest public board-specific source remains Yandex `lineage-17.1` commit `612b7ce2` (4.4.205, `-lineageos`); exact source commit is still unknown. | Locate a verifiable source archive or build manifest for this exact package; until then treat the public branch as the closest reference, not its exact source. |
 | SDM630 shared SoC layer | Not found. Checked EDK2 source has SDM660 but no SDM630 package; only individually matching GIC, timer, and SDHCI facts support limited reuse. | Define a new SDM630 layer from pinned primary sources, or establish a compatible upstream package before selecting reusable code. |
 | Amber board configuration and image | Not started; UEFI FD runtime address/size, full memory ownership, and boot-image settings are not verified. | Fill sourced fields only after resolving the map and active boot inputs; then host-build and inspect the image before any device boot experiment. |
@@ -437,6 +469,35 @@ for provenance, but does not determine the selected XNU ABI. After a successful
 host kernel and ADT build, prepare a reviewed temporary-boot plan for when the
 phone is available.
 
+## XNU CPU startup host probe
+
+The scratch iPadOS 17.7.11 build now links a native-only ARM64 Mach-O after
+applying UniXNU's `native-smp-secondary` patch. The build tree has
+`MAX_CPUS = 8` in its inherited BCM2837 machine block, and its reset vector
+matches a secondary CPU using Affinity0 plus Affinity1. The artifact is
+19,075,064 bytes with SHA-256
+`ada4f7b553fa91db1213a6902a7c061c980fbd94213b694d478c339cdc3e9293`.
+UniXNU reports `MH_EXECUTE`, `native-only`, `prelink_skipped: true`, and
+`boot_verified: false`. The temporary build also still needs a scratch null
+definition of `arm64_platform_sleep_hook` to link.
+
+The XNU source's `ml_get_cpu_number()` masks and compares MPIDR Affinity0 and
+Affinity1. The live Amber IDs (`0x0–0x3`, `0x100–0x103`) fit that lookup. In
+this build, `HAS_CLUSTER` is not enabled; the inherited BCM2837-specific
+reset-vector patch is what retains Affinity1, and its one-cluster XNU
+configuration combines all same-type CPUs into one scheduler cluster. The
+observed homogeneous eight-core Cortex-A53 layout does not currently require
+separate performance/efficiency types. This is source-level compatibility
+evidence, not proof that PSCI `CPU_ON`, GIC redistributors, or all eight cores
+work on Amber.
+
+The scratch patch is tied to the generic BCM2837 target and is not an Amber
+patch. Before adopting it, create an Amber-scoped configuration symbol, scope
+the `MAX_CPUS` and reset-vector changes to that symbol, place the patch in the
+correct pinned SDM630 XNU series, and verify ordering against the OS boot
+progress patch. Then rebuild with the Amber profile and verify per-core entry
+on the phone. Amber-specific XNU platform code remains unimplemented.
+
 ## Minimal Amber ADT-input prototype
 
 [`drafts/amber-platform-minimal.dts`](../drafts/amber-platform-minimal.dts)
@@ -465,8 +526,9 @@ post-handoff memory map, closest Android kernel source, and current UniXNU
 candidate are established. The outstanding pre-port work is chiefly the
 runtime UEFI/HOB memory map, resolution of the display-gap owner before OS
 handoff, exact Android source provenance, and a sourced SDM630 layer. Amber
-XNU platform code remains at 0%; a generic host kernel artifact now links, but
-only with a temporary hook shim and the inherited non-Amber machine target.
+XNU platform code remains at 0%; host-side XNU work has started with an
+eight-core generic kernel artifact, but it still needs a temporary hook shim
+and the inherited non-Amber machine target.
 
 Raw vendor firmware and full device-tree dumps remain outside Git and the
 tracker. Keep observations, hypotheses and unknowns separate in every new

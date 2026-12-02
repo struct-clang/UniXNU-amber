@@ -47,12 +47,31 @@ fixture passes on its hardware, while the real XNU handoff remains a later
 roadmap item. It is the strongest phone-shaped code reference found so far, but
 not proof that iOS runs on Amber.
 
+## Amber Android kernel source
+
+The public Yandex kernel branch `lineage-17.1` provides more precise board
+leads:
+
+| Source | Finding |
+| --- | --- |
+| [`lineageos_Amber_defconfig`](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm64/configs/lineageos_Amber_defconfig) | Enables `CONFIG_ARCH_SDM630`, `CONFIG_MACH_YANDEX_AMBER`, and the Himax I²C touchscreen driver. |
+| [Qualcomm DTS Makefile](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/Makefile) | Maps `CONFIG_MACH_YANDEX_AMBER` to `yandex-sdm630-mtp.dtb`. |
+| [Yandex SDM630 MTP DTS](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/yandex/sdm630-mtp.dtsi) | Defines `himax,hxcommon` on I²C address `0x48`, 1080 × 2160 coordinates, IRQ GPIO 67, reset GPIO 66, and the preferred HX83112A Truly panel. |
+| [Yandex panel DTSI](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/yandex/sdm630-mdss-panels.dtsi) | Includes `dsi-panel-hx83112a-truly-1080p-video.dtsi`. |
+
+The live Android input name `himax-touchscreen` and its 1080 × 2160 coordinate
+range agree with this source. They do not prove which Himax assembly variant is
+fitted or which device tree was loaded, because the normal ADB shell could not
+read `/proc/device-tree/compatible`. Treat these GPIO and panel values as
+source-backed candidates for review, not yet as Amber UniXNU board settings.
+
 ## Current conclusion
 
 | Question | Finding |
 | --- | --- |
 | Is there an Amber-specific UniXNU port? | None found in the current UniXNU device registry. |
 | What does the live phone report for its SoC? | `soc_id=318`, `machine=SDM630`; the CPU hardware string also says SDM630. |
+| What panel/touch source is selected for Amber Android? | Yandex DTS selects HX83112A Truly with Himax I²C input; the live unit's exact panel and Himax variant remain unconfirmed. |
 | Is the SDM660 reference directly reusable? | Unknown. The Android BSP shares an `sdm660` label, but Amber's device sources identify Snapdragon 630. Hardware compatibility has not been established. |
 | Is an Amber `board.toml` ready to write? | No. The matching shared SoC source and board-level inputs have not been verified. |
 | Has UniXNU booted on Amber? | No boot has been attempted. |

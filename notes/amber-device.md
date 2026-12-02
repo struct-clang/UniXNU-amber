@@ -56,9 +56,12 @@ using them as implementation constants. Public tree data references `qcwcn`
 Wi-Fi and `cherokee` Bluetooth stacks; those labels do not identify exact radio
 parts.
 
-The exact display panel and Wi-Fi combo chip remain unknown. The normal ADB
-shell could not read `/proc/device-tree/compatible`; no elevated access was
-used and no raw device-tree files were copied.
+The exact display panel and Himax assembly variant remain unconfirmed on this
+handset. Amber's public kernel source selects an HX83112A Truly panel in its
+Yandex SDM630 device tree, but the normal ADB shell could not read
+`/proc/device-tree/compatible` to verify the loaded tree. The Wi-Fi combo chip
+also remains unknown. No elevated access was used and no raw device-tree files
+were copied.
 
 ## Porting references
 

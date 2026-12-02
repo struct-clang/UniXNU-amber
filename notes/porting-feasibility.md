@@ -33,12 +33,24 @@ comparison material. It does not prove that their controller revisions,
 register maps, interrupt wiring, firmware interfaces, or CPU description match
 Amber.
 
+## Reference-port comparison
+
+| Port | Why it is useful | Important difference or limit |
+| --- | --- | --- |
+| [UniXNU-Lavender](https://github.com/Chromitsune/UniXNU-Lavender) | Phone form factor, eMMC storage, 4 GB memory, and an SDM660 Android platform family. Its README reports the UEFI and UniXNU boot chain plus a fixture payload passing on its phone. | It is a Snapdragon 660 with Cortex-A73 and Cortex-A53 cores; its README lists real XNU handoff as a later phase. It does not establish an iOS boot or compatibility with Amber's Snapdragon 630. |
+| [UniXNU-Clover](https://github.com/qine233/UniXNU-clover) | Detailed SDM660-family reference code for memory, eMMC, display, and early XNU work. | Xiaomi tablet board, panel, touch, firmware and CPU assumptions differ. Existing results are Clover-only. |
+
+The Lavender README is explicit about the stage boundary: the UEFI/UniXNU
+fixture passes on its hardware, while the real XNU handoff remains a later
+roadmap item. It is the strongest phone-shaped code reference found so far, but
+not proof that iOS runs on Amber.
+
 ## Current conclusion
 
 | Question | Finding |
 | --- | --- |
 | Is there an Amber-specific UniXNU port? | None found in the current UniXNU device registry. |
-| Is the SDM660 reference directly reusable? | Unknown. The phone's device sources identify Snapdragon 630 while Android uses an SDM660 platform tree name. Hardware compatibility has not been established. |
+| Is the SDM660 reference directly reusable? | Unknown. The Android BSP shares an `sdm660` label, but Amber's device sources identify Snapdragon 630. Hardware compatibility has not been established. |
 | Is an Amber `board.toml` ready to write? | No. The matching shared SoC source and board-level inputs have not been verified. |
 | Has UniXNU booted on Amber? | No boot has been attempted. |
 | Is the handset currently available over ADB? | No. A later `adb devices -l` check reported no devices attached. |

@@ -14,7 +14,7 @@ They are not an Amber configuration and have not been validated on Amber.
 | Amber board description and build | Not started | No Amber board configuration or build exists in this repository yet. |
 | Boot on Amber | Not tested | No bootloader or device partitions have been changed. |
 | iOS user interface on Amber | Not tested | No iOS image has been built or booted on this phone. |
-| Reference port | Available for study | [`references/clover/README.md`](references/clover/README.md) |
+| Reference ports | Available for study | [`references/clover/README.md`](references/clover/README.md) and [`notes/porting-feasibility.md`](notes/porting-feasibility.md) |
 
 ## Device
 

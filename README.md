@@ -10,10 +10,10 @@ They are not an Amber configuration and have not been validated on Amber.
 | Area | Status | Evidence |
 | --- | --- | --- |
 | Device identification | Documented | [`notes/amber-device.md`](notes/amber-device.md) |
-| SoC support fit | Under investigation | [`notes/porting-feasibility.md`](notes/porting-feasibility.md) |
+| SoC support fit | SDM630 platform layer still needed | [`notes/porting-feasibility.md`](notes/porting-feasibility.md) |
 | Android boot image | Active slot verified against matching OTA | The active 64 MiB `boot_b` partition is the matching 2020-07-24 OTA boot image followed by zero padding. The live FDT differs from its stored Amber FDT only in splash size. |
 | Memory reservations | Post-handoff layout verified; pre-handoff map open | Android reports the `0x000ff000` splash-to-DFPS gap as System RAM after handoff. Its ownership during UEFI/ABL handoff remains unknown; the runtime UEFI map/HOB is unavailable. |
-| Amber board description and build | Not started | No Amber board configuration or build exists in this repository yet. |
+| Amber XNU kernel work | Generic host artifact built; Amber code not started | The iPadOS 17.7.11 candidate links only with a temporary null platform-hook shim, inherited BCM2837 build target, and prelink skipped. No Amber board configuration or boot image exists yet. |
 | Bootloader readout | Documented | Fastboot reports `kernel: uefi`, `unlocked: yes`, `secure: yes`, and A/B slots with B active. |
 | iOS boot on Amber | Not tested | No Amber iOS image has been built or booted; no bootloader settings or partitions have been changed. |
 | iOS user interface on Amber | Not tested | No iOS image has been built or booted on this phone. |
@@ -29,15 +29,18 @@ number or account data is recorded here.
 
 ## Next work
 
-1. Determine which pre-kernel stage changes the stored splash reservation and
+1. Define and source the SDM630 platform hook required by `ArmCpu`; preserve
+   the observed eight MPIDR values and PSCI SMC handoff, with sleep disabled
+   until wake behavior is implemented.
+2. Determine which pre-kernel stage changes the stored splash reservation and
    capture the UEFI memory map/HOB before OS handoff; the live Android map only
    establishes that the gap is System RAM after handoff.
-2. Locate a verifiable source archive or build manifest for the matching
+3. Locate a verifiable source archive or build manifest for the matching
    2020-07-24 Android package to pin the exact kernel source commit; the closest
    public board-specific source remains 4.4.205.
-3. Locate a matching UniXNU SDM630 shared layer or define what a new one needs;
+4. Locate a matching UniXNU SDM630 shared layer or define what a new one needs;
    keep SDM660 reuse limited to individually checked interfaces.
-4. Add an Amber board description and bring-up notes with citations for every
+5. Add an Amber board description and bring-up notes with citations for every
    hardware-specific value, then validate each stage with logs from the actual
    handset before marking it working.
 

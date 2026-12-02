@@ -34,6 +34,16 @@ Clover source in
 ready Amber board port. Its board file, device tree, drivers, firmware choices,
 and results must not be copied as Amber facts.
 
+The upstream snapshot inspected for this pass is UniXNU commit
+[`137740473de6ce9026484f69eb3c5d1703cf77ee`](https://github.com/UniXNU/UniXNU/tree/137740473de6ce9026484f69eb3c5d1703cf77ee).
+Its ARM64 profile uses 4 KiB pages and the generic `ArmDTPlatform`, `ArmCpu`,
+`SoftwareAES`, and `XnuPrelink` components. `ipados-17.7.11-21H461` is a
+usable kernel-build candidate: it pins Darwin 23.6.0 and XNU 10063.141.1 and is
+the profile used by the Clover reference. It is not yet Amber's selected OS
+profile because the userland target has not been specified and the profile
+also carries the iPad7,1 product identity. This candidate is enough to start
+host-side XNU/ADT scaffolding while keeping the final phone identity separate.
+
 A separate check of the public
 [Project-Silicium Device-Binaries index](https://github.com/Project-Silicium/Device-Binaries)
 also found no `amber` directory. This is a bounded search of two public
@@ -76,7 +86,7 @@ core resource values:
 | ARM architectural timer | `19.2 MHz` | `19.2 MHz` | Same timebase value in the Amber live FDT and Clover DTS reference. |
 | SDHCI boot storage | `qcom,sdhci-msm-v5`, host `0x0c0c4000`, command queue `0x0c0c5000`, SPIs 110/112, 8-bit bus | Same host and command-queue bases and SPIs 110/112 | Strong reason to inspect the Clover SDHCI register driver; clocks, ICE, and firmware handoff still need Amber evidence. |
 | SoC identity | SDM630, msm-id 318 | SDM660, msm-id 317 | Different SoC identifiers; keep the profiles distinct. |
-| CPU layout | Eight Cortex-A53 cores on Amber | SDM660 reference has a different big/little core configuration | Do not reuse the CPU map or performance assumptions. |
+| CPU layout | Eight enabled FDT CPU nodes at MPIDR affinities `0x0–0x3` and `0x100–0x103`, grouped as two four-core clusters; PSCI 1.0 via SMC | SDM660 reference has a different big/little core configuration | Preserve the observed affinities and PSCI method. XNU secondary startup and sleep remain unverified. |
 
 Amber GIC, timer, and storage values above come from the live FDT; the decoded
 values are recorded in the [device inspection note](./amber-device.md). Sources:
@@ -396,14 +406,48 @@ Amber's shared GIC and timer values are promising inputs, but they do not yet
 provide the memory handoff or the SDM630 platform operations needed for an
 honest board kernel config.
 
-Host-side source selection can proceed now. The first implementation branch
-should start when the team has pinned the UniXNU and OS-profile revisions,
-selected or created a sourced SDM630 layer, and recorded a safe initial RAM
-range plus reservation policy. The phone's pre-handoff UEFI map is the main
-remaining device measurement for that last item; no code needs to wait for an
-exact Android Linux commit, because that commit does not determine UniXNU's XNU
-ABI. Initial bring-up should then be a host build and artifact inspection,
-followed by a reviewed temporary-boot plan when the phone is available.
+Host-side kernel work has started as an isolated build probe using UniXNU
+`137740473de6ce9026484f69eb3c5d1703cf77ee`, the candidate iPadOS
+`17.7.11-21H461` / XNU `10063.141.1` profile, and a temporary local SDM630
+profile stub. The profile resolved and XNU compiled through its bootstrap
+pass. Its first full link stopped at the unresolved
+`_arm64_platform_sleep_hook` referenced by `ArmCpu`. A follow-up build added a
+temporary null-initialized definition in a scratch archive and linked a native
+ARM64 Mach-O at
+`../UniXNU/out/amber-probe/ipados-17.7.11-21H461/amber_probe/kernel/kernel.macho`
+(SHA-256 `549d811fea0489d8aad3e68f81dd7dd3d2e9d43b676977744dc76984fe9bf30e`).
+It used UniXNU's inherited `BCM2837` XNU machine build target and skipped
+prelink. The artifact is a host build candidate only: the scratch hook is not
+an Amber implementation, and the probe did not use an Amber device tree,
+firmware, or userland identity.
+
+The temporary build also exposed a patch-series dependency: the generic
+`zzz-boot-progress.patch` expects the guarded insertion from
+`sheng-platform-power.patch`. The probe applied that optional patch with its
+feature disabled to continue compilation. This is build-pipeline evidence
+only; it does not justify enabling Sheng power code on Amber. The first proper
+implementation milestone is a sourced SDM630 platform layer that resolves the
+ArmCpu platform hook, uses the observed PSCI/GIC/CPU inputs, and has an explicit
+sleep-disabled policy until a board wake path is implemented. In parallel,
+the ADT needs the actual board identity and a verified reservation policy.
+
+The pre-handoff UEFI map remains the main device-side requirement for safely
+building a bootable payload. The exact Android Linux source commit is useful
+for provenance, but does not determine the selected XNU ABI. After a successful
+host kernel and ADT build, prepare a reviewed temporary-boot plan for when the
+phone is available.
+
+## Progress estimate
+
+About 85% of the pre-port investigation is complete. This is a rough estimate
+against the requested research criteria, not a percentage of a working iOS
+port. The device identity, active boot image, live CPU/PSCI/GIC/timer inputs,
+post-handoff memory map, closest Android kernel source, and current UniXNU
+candidate are established. The outstanding pre-port work is chiefly the
+runtime UEFI/HOB memory map, resolution of the display-gap owner before OS
+handoff, exact Android source provenance, and a sourced SDM630 layer. Amber
+XNU platform code remains at 0%; a generic host kernel artifact now links, but
+only with a temporary hook shim and the inherited non-Amber machine target.
 
 Raw vendor firmware and full device-tree dumps remain outside Git and the
 tracker. Keep observations, hypotheses and unknowns separate in every new

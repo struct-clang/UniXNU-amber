@@ -152,6 +152,14 @@ mode, not the phone's root-debugging setting. Linux exposes
 `/sys/firmware/fdt` on this build but no `/sys/firmware/efi` memory-map
 directory, so the runtime UEFI memory map/HOB remains unavailable.
 
+The saved live FDT decompilation reports eight enabled CPU nodes. Their MPIDR
+affinities are `0x0–0x3` and `0x100–0x103`; `/cpus/cpu-map` groups those sets
+into two four-core clusters. Each node uses `compatible = "arm,armv8"` and
+`enable-method = "psci"`. The root `/psci` node reports `arm,psci-1.0` with
+`method = "smc"`. The architectural timer frequency is 19.2 MHz. These are
+live-tree values; they establish the firmware handoff interface but do not by
+themselves establish XNU CPU-start behavior or usable sleep support.
+
 Selected live `reserved-memory/*/reg` properties decoded as follows:
 
 | Node | Base | Size |

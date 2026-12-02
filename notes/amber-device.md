@@ -59,6 +59,26 @@ returned `ADB Root access is disabled by system setting`. A normal `adb shell
 id` afterward reported `uid=2000(shell)`. No setting was changed, and no
 bootloader partition contents were read.
 
+## Local stock-firmware package inspection
+
+A user-provided stock-firmware archive (`stock-firmware-2020-10-23.tar.bz2`)
+was inspected on the host. Only its `abl.img` and `xbl.img` members were
+extracted to temporary storage; neither binary was added to this repository.
+The images identify as 32-bit ARM ABL and 64-bit AArch64 XBL ELF executables.
+Their SHA-256 digests are `d334e6db277af075f734aaab23f9c3783c633fca233468fe2999a0a414f5f4ce`
+and `cc713cfd89c7a45ced3aec8450feefd98355f4f4ab583357d3bbf72c147210ea`,
+respectively.
+
+Both ELFs contain a structurally bounded, checksum-valid UEFI firmware volume:
+the ABL volume starts at file offset `0x3000` and has length `0x22000`; the
+XBL volume starts at `0x7e6c0` and has length `0x1b5800`. XBL strings include
+UEFI-core startup messages and Qualcomm `Sdm660Pkg` build paths. This makes
+the package's XBL the first identified local source for the stock UEFI code.
+It does not prove that this archive matches every firmware revision or slot on
+the connected handset, nor does the file offset establish the runtime load
+address, available services, or a UniXNU-compatible Mu-Silicium firmware
+volume. No XBL/ABL image was flashed or booted.
+
 The Android `sdm660` platform property and the CPU's `SDM630` hardware string
 are both retained as observations. The live sysfs identity (`soc_id=318`,
 `machine=SDM630`) agrees with the CPU hardware string and the LineageOS Amber
@@ -105,9 +125,10 @@ entry or Amber-specific boot result has been found.
 - What boot chain and verified boot constraints apply to this handset? Fastboot
   reports `unlocked: yes` and `secure: yes`; this alone does not establish all
   boot-chain behavior.
-- Which boot firmware partition contains the UEFI data needed for a Mu-Silicium
-  build? The partition names are visible, but their contents have not been
-  read; ADB root is disabled on this build.
+- Which boot firmware partition on the connected handset matches the local
+  stock package? The package's XBL image contains UEFI code, but the phone's
+  `xbl_a`/`xbl_b` contents have not been read; ADB root is disabled on this
+  build. The package-to-device revision match is not yet verified.
 - Can an Amber-specific image be temporarily booted without changing persistent
   partitions? No Amber image exists yet, and temporary boot has not been tried.
 - Is any existing UniXNU kernel or userspace build compatible with Amber? This

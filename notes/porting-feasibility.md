@@ -79,6 +79,29 @@ Inference: matching GIC and timer values make limited platform-code reuse
 plausible. They do not prove that the complete SDM660 profile, PMIC wiring,
 memory map, storage controller setup, GPU, or firmware path can be reused.
 
+## SDM660 EDK2 reference limits
+
+The checked [`edk2-msm` snapshot](https://github.com/edk2-porting/edk2-msm/tree/e1952621f419f8db60ed28271264e1b5184c571d),
+commit `e1952621` from 2026-03-07, has a `Silicon/Qualcomm/sdm660` package and
+no `Silicon/Qualcomm/sdm630` directory. Its
+[`sdm660.conf`](https://github.com/edk2-porting/edk2-msm/blob/e1952621f419f8db60ed28271264e1b5184c571d/configs/sdm660.conf#L1-L2)
+sets `FD_BASE=0xCE000000` and `FD_SIZE=0x02000000`. Those values belong to
+that build configuration; they do not match the stock XBL candidate UEFI FD
+at `0x9FC00000/0x00300000` and are not Amber settings.
+
+The SDM660 package's
+[platform memory map](https://github.com/edk2-porting/edk2-msm/blob/e1952621f419f8db60ed28271264e1b5184c571d/Silicon/Qualcomm/sdm660/Library/PlatformMemoryMapLib/PlatformMemoryMapLib.c#L21-L30)
+also encodes its own PIL, display, FV, heap, and firmware regions. For
+example, its `PIL_REGION` begins at `0x8BF00000`, unlike Amber's live modem,
+ADSP, MBA and buffer reservations, and its `FV Region` is 4 MiB while stock
+XBL's embedded candidate is 2 MiB. The package's eight-CPU setting is only a
+count and does not establish Amber's CPU topology. Together with the matching
+live GIC and timer values, this makes the EDK2 package a useful code reference
+for review, but its memory map, firmware-volume addresses, and device settings
+must not be copied. An Amber-specific SDM630 layer or individually verified
+shared components are still needed before an Amber board configuration is
+ready.
+
 ## Reference-port comparison
 
 | Port | Why it is useful | Important difference or limit |

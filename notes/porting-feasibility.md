@@ -533,6 +533,19 @@ or establish both the access permissions and a safe per-core XNU write. These
 observations improve the startup requirements, but are not proof that PSCI
 `CPU_ON`, GIC redistributors, or XNU start-up work on Amber.
 
+Pinned XNU `start.s` sends the cold primary path through `start_first_cpu` and
+the secondary reset path through `start_cpu`; both join `common_start`. That
+shared path writes `SCTLR_EL1_DEFAULT`, whose definition enables both `M`
+(MMU) and `C` (data cache). The location immediately before that write is a
+common per-CPU place to establish SMPEN after firmware permissions are known.
+The SDM630 machine draft now carries an opt-in `SDM630_SMPEN_BY_KERNEL` block
+there: it reads CPUECTLR_EL1, sets bit 6 while preserving other bits, writes
+it back, and executes `isb`. The macro is not defined by default. A host
+assembly compile with the macro enabled emitted the expected `mrs`/`orr`/`msr`
+sequence, but the linked kernel does not contain it, and no register access or
+device startup was tested. Do not enable the block until the EL3 access grant
+is established; a denied access would trap during early boot.
+
 The closest public board-specific [Yandex Linux source](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/tree/612b7ce2c1039b9a099a417e33fa6a4e6ac44dca)
 uses generic `__cpu_setup` for primary and secondary processors. At that
 revision, the inspected `head.S`, `proc.S`, and `smp.c` paths did not contain
@@ -567,7 +580,9 @@ new pinned SDM630 shared layer. Neither integration is present yet.
 ## Experimental SDM630 machine target
 
 [`drafts/amber-sdm630-machine.patch`](../drafts/amber-sdm630-machine.patch)
-extends the previous CPU-start draft with an XNU `SDM630` machine target. In an
+extends the previous CPU-start draft with an XNU `SDM630` machine target and
+the optional, disabled SMPEN initialization block. The two patches were
+applied in order to a fresh copy of the pinned XNU source. In an
 isolated copy of the already patched XNU tree, the target was added to
 `MakeInc.def`, paired with a temporary machine `MASTER`, given a separately
 exported board header, and assigned an SDM630 Affinity1 reset-vector branch.

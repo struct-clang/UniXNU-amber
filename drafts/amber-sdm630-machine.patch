@@ -183,8 +183,25 @@
  	adrp	x19, EXT(ResetHandlerData)@page			// Get address of the reset handler data
  	add		x19, x19, EXT(ResetHandlerData)@pageoff
  	mrs		x15, MPIDR_EL1						// Load MPIDR to get CPU number
--#if HAS_CLUSTER
-+#if HAS_CLUSTER || defined(BCM2837)
+-#if HAS_CLUSTER || defined(BCM2837)
++#if HAS_CLUSTER || defined(SDM630)
  	and		x0, x15, #0xFFFF					// CPU number in Affinity0, cluster ID in Affinity1
  #else
  	and		x0, x15, #0xFF						// CPU number is in MPIDR Affinity Level 0
+@@ -760,8 +760,16 @@
+ #if HAS_APPLE_PAC
+ 	PAC_INIT_KEY_STATE tmp=x0, tmp2=x1
+ #endif /* HAS_APPLE_PAC */
+ 
++#if defined(SDM630_SMPEN_BY_KERNEL)
++	/* EL3 must grant Non-secure EL1 access before this is enabled. */
++	mrs	x0, S3_1_C15_C2_1
++	orr	x0, x0, #0x40
++	msr	S3_1_C15_C2_1, x0
++	isb
++#endif
++
+ 	// Enable caches, MMU, ROP and JOP
+ 	MOV64   x0, SCTLR_EL1_DEFAULT
+ 	MSR_SCTLR_EL1_X0
+ 	isb		sy

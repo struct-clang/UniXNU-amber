@@ -1,8 +1,9 @@
 # Amber device inventory
 
 This note records a read-only inspection of a connected Yandex Phone on
-2026-12-02 and public source research. The phone was not rebooted, unlocked,
-flashed, or written to during inspection.
+2026-12-02 and public source research. The phone was briefly rebooted to
+bootloader for read-only fastboot queries, then returned to Android. No
+bootloader settings or partitions were changed.
 
 ## Observed on the connected phone
 
@@ -22,18 +23,26 @@ flashed, or written to during inspection.
 | Touch I²C binding | `/sys/bus/i2c/devices/4-0048`, driver `himax_tp` |
 | Partition layout | A/B boot, system, and vendor entries are present in by-name listing |
 | AVB state | `orange` |
-| Bootloader lock | Unknown; inspected properties did not establish the lock state |
+| Fastboot product | `Yandex_Phone` |
+| Fastboot lock and secure variables | `unlocked: yes`; `secure: yes` |
+| Active slot | `b` of 2 |
+| Boot partition size | `boot_a` and `boot_b`: 64 MiB each |
+| Bootloader version | `8710-01` |
 
 ## Read-only probe provenance
 
-The live values above were read over ADB without rebooting or changing the
-phone. Queries included `getprop` for product, board, and SoC properties;
-`cat /sys/devices/soc0/soc_id` and `machine`; `wm size`;
+Android values above were read over ADB; the fastboot values were queried after
+`adb reboot bootloader`. Queries included `getprop` for product, board, and SoC
+properties; `cat /sys/devices/soc0/soc_id` and `machine`; `wm size`;
 `dumpsys SurfaceFlinger` filtered for GLES; and `getevent -lp` for input-device
 names and capabilities. `getevent -lp` lists metadata only; no touch events
 were collected. `readlink /sys/bus/i2c/devices/4-0048/driver` returned
 `../../../../../bus/i2c/drivers/himax_tp`. The normal shell was denied access to
 `/proc/device-tree/compatible`, so it was left unread.
+
+Fastboot's `is-userspace` variable was unsupported. The device was returned to
+Android with `fastboot reboot`, and ADB confirmed it online afterward. No
+unlock, image-boot, erase, or flash command was issued.
 
 The Android `sdm660` platform property and the CPU's `SDM630` hardware string
 are both retained as observations. The live sysfs identity (`soc_id=318`,
@@ -78,8 +87,10 @@ entry or Amber-specific boot result has been found.
 
 - Which exact SoC/board identifier should the Amber board description use?
 - Which display panel, touch controller, and radio chips are fitted in this unit?
-- What boot chain and verified boot constraints apply to this handset?
-- Can an Amber-specific image be safely tested without changing persistent
-  partitions? This has not been tested.
+- What boot chain and verified boot constraints apply to this handset? Fastboot
+  reports `unlocked: yes` and `secure: yes`; this alone does not establish all
+  boot-chain behavior.
+- Can an Amber-specific image be temporarily booted without changing persistent
+  partitions? No Amber image exists yet, and temporary boot has not been tried.
 - Is any existing UniXNU kernel or userspace build compatible with Amber? This
   has not been demonstrated.

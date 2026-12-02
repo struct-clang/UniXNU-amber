@@ -12,7 +12,8 @@ They are not an Amber configuration and have not been validated on Amber.
 | Device identification | Documented | [`notes/amber-device.md`](notes/amber-device.md) |
 | SoC support fit | Under investigation | [`notes/porting-feasibility.md`](notes/porting-feasibility.md) |
 | Amber board description and build | Not started | No Amber board configuration or build exists in this repository yet. |
-| Boot on Amber | Not tested | No bootloader or device partitions have been changed. |
+| Bootloader readout | Documented | Fastboot reports unlocked, secure mode enabled, and A/B slots with B active. |
+| iOS boot on Amber | Not tested | No Amber iOS image has been built or booted; no bootloader settings or partitions have been changed. |
 | iOS user interface on Amber | Not tested | No iOS image has been built or booted on this phone. |
 | Reference ports | Available for study | [`references/clover/README.md`](references/clover/README.md) and [`notes/porting-feasibility.md`](notes/porting-feasibility.md) |
 

@@ -79,6 +79,15 @@ the connected handset, nor does the file offset establish the runtime load
 address, available services, or a UniXNU-compatible Mu-Silicium firmware
 volume. No XBL/ABL image was flashed or booted.
 
+The archive also contains a 53,604,352-byte `boot.img`. Its Android header
+reports version 1, 4096-byte pages, a kernel size of `0x2ce4a31`, and a
+ramdisk size of `0x637b8e`; the second-stage image size is zero. Its SHA-256
+digest is `97c67fa5f0e0a01de4a85d5d9b598077be119cf5de6815a7e742074d6760b14e`.
+The command line identifies a Qualcomm Android boot and a `user` build
+variant. These are stock-package packaging clues, not a confirmed description
+of the handset's currently installed boot image or the settings required by
+an Amber UniXNU image. The stock kernel and ramdisk were not extracted.
+
 The Android `sdm660` platform property and the CPU's `SDM630` hardware string
 are both retained as observations. The live sysfs identity (`soc_id=318`,
 `machine=SDM630`) agrees with the CPU hardware string and the LineageOS Amber

@@ -126,9 +126,11 @@ payload storage. A locally supplied stock-firmware package provides an XBL
 ELF containing a checksum-valid UEFI firmware volume, so there is now a
 stock-firmware sample to inspect. Its file offset and size do not establish
 the runtime load address, and the package has not been matched to the connected
-phone's `xbl_a`/`xbl_b` contents. This sample also does not provide an
-Amber-specific Mu-Silicium volume or prove which stock firmware services can
-be reused. See the official
+phone's `xbl_a`/`xbl_b` contents. The same package's stock `boot.img` uses
+Android boot header version 1 and 4096-byte pages; this is a packaging clue,
+not confirmation of the handset's current image or the correct settings for a
+custom image. The sample does not provide an Amber-specific Mu-Silicium volume
+or prove which stock firmware services can be reused. See the official
 [UEFI firmware integration guide](https://unixnu.com/porting/uefi-firmware)
 and [bring-up stages](https://unixnu.com/porting/bring-up).
 
@@ -162,9 +164,10 @@ yet been booted through `fastboot boot` on this device.
    interfaces to identify reusable code; if no compatible SoC profile exists,
    define the scope of a new SDM630 shared layer.
 2. Compare the local stock XBL firmware volume with UniXNU's Mu-Silicium
-   requirements, and source the runtime firmware placement, Android boot-image
-   header, memory map and geometry. Treat the package as a sample until its
-   revision is matched to the handset; read-only device access may be needed.
+   requirements, and source the runtime firmware placement and memory map.
+   Verify the stock boot-image header against the handset and UniXNU's image
+   builder. Treat the package as a sample until its revision is matched to the
+   handset; read-only device access may be needed.
 3. Use a live ADB/device-tree capture only when the phone is available, and
    keep raw vendor data out of Git and the tracker.
 4. Create an Amber board configuration only after the SoC source and boot-chain

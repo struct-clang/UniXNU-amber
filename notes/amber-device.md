@@ -19,6 +19,7 @@ flashed, or written to during inspection.
 | Physical display mode | 1080 × 2160 |
 | Runtime graphics | Qualcomm Adreno 508, OpenGL ES 3.2 |
 | Touch input device | `himax-touchscreen`; ABS_MT X 0–1080, Y 0–2160, 10 slots |
+| Touch I²C binding | `/sys/bus/i2c/devices/4-0048`, driver `himax_tp` |
 | Partition layout | A/B boot, system, and vendor entries are present in by-name listing |
 | AVB state | `orange` |
 | Bootloader lock | Unknown; inspected properties did not establish the lock state |
@@ -30,7 +31,8 @@ phone. Queries included `getprop` for product, board, and SoC properties;
 `cat /sys/devices/soc0/soc_id` and `machine`; `wm size`;
 `dumpsys SurfaceFlinger` filtered for GLES; and `getevent -lp` for input-device
 names and capabilities. `getevent -lp` lists metadata only; no touch events
-were collected. The normal shell was denied access to
+were collected. `readlink /sys/bus/i2c/devices/4-0048/driver` returned
+`../../../../../bus/i2c/drivers/himax_tp`. The normal shell was denied access to
 `/proc/device-tree/compatible`, so it was left unread.
 
 The Android `sdm660` platform property and the CPU's `SDM630` hardware string

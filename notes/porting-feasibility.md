@@ -59,11 +59,13 @@ leads:
 | [Yandex SDM630 MTP DTS](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/yandex/sdm630-mtp.dtsi) | Defines `himax,hxcommon` on I²C address `0x48`, 1080 × 2160 coordinates, IRQ GPIO 67, reset GPIO 66, and the preferred HX83112A Truly panel. |
 | [Yandex panel DTSI](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/yandex/sdm630-mdss-panels.dtsi) | Includes `dsi-panel-hx83112a-truly-1080p-video.dtsi`. |
 
-The live Android input name `himax-touchscreen` and its 1080 × 2160 coordinate
-range agree with this source. They do not prove which Himax assembly variant is
-fitted or which device tree was loaded, because the normal ADB shell could not
-read `/proc/device-tree/compatible`. Treat these GPIO and panel values as
-source-backed candidates for review, not yet as Amber UniXNU board settings.
+The live Android input name `himax-touchscreen`, I²C device `4-0048` bound to
+`himax_tp`, and its 1080 × 2160 coordinate range agree with this source. This
+strongly matches the Yandex DTS touch configuration. It does not prove which
+Himax assembly variant is fitted or which device tree was loaded, because the
+normal ADB shell could not read `/proc/device-tree/compatible`. Treat these
+GPIO and panel values as source-backed candidates for review, not yet as Amber
+UniXNU board settings.
 
 ## Current conclusion
 

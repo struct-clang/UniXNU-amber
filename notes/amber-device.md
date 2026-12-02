@@ -43,9 +43,10 @@ were collected. `readlink /sys/bus/i2c/devices/4-0048/driver` returned
 
 Fastboot returned `kernel: uefi`; this is a bootloader variable observation,
 not proof that an external UEFI image or UniXNU can boot. Its `is-userspace`
-variable was unsupported. The device was returned to Android with
-`fastboot reboot`, and ADB confirmed it online afterward. No unlock, image-boot,
-erase, or flash command was issued.
+variable was unsupported. The `secure: yes` value is recorded literally; its
+precise security semantics are not inferred here. The device was returned to
+Android with `fastboot reboot`, and ADB confirmed it online afterward. No
+unlock, image-boot, erase, or flash command was issued.
 
 The Android `sdm660` platform property and the CPU's `SDM630` hardware string
 are both retained as observations. The live sysfs identity (`soc_id=318`,

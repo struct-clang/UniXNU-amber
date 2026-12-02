@@ -437,6 +437,25 @@ for provenance, but does not determine the selected XNU ABI. After a successful
 host kernel and ADT build, prepare a reviewed temporary-boot plan for when the
 phone is available.
 
+## Minimal Amber ADT-input prototype
+
+[`drafts/amber-platform-minimal.dts`](../drafts/amber-platform-minimal.dts)
+contains only values directly confirmed by the saved live FDT: eight MPIDRs,
+the 19.2 MHz timebase, PSCI SMC, the GICv3 register windows and the physical
+DRAM span. Its two live memory tuples are adjacent:
+`0x80000000/0x80000000` ends exactly at `0x100000000`, where the next tuple
+`0x100000000/0x7e4c0000` begins. The draft coalesces them into
+`0x80000000/0xfe4c0000` because the current ADT generator requires one
+contiguous range. This describes the physical span; it does not mark the entire
+span as firmware-free or kernel-usable memory.
+
+The draft DTS compiled with `dtc`, and the checked UniXNU converter emitted a
+12,196-byte ADT containing `chosen`, eight CPUs, PSCI `smc`, `arm-io/intc`,
+`defaults`, `options` and `product`. The output is a structural host artifact,
+not an Amber boot result. The prototype omits the Apple product identity,
+peripheral inventory, reserved-memory map, firmware-owned ranges and runtime
+UEFI/HOB inputs; generated binary files remain outside Git.
+
 ## Progress estimate
 
 About 85% of the pre-port investigation is complete. This is a rough estimate

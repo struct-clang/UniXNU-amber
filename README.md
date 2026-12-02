@@ -13,6 +13,7 @@ They are not an Amber configuration and have not been validated on Amber.
 | SoC support fit | SDM630 platform layer still needed | [`notes/porting-feasibility.md`](notes/porting-feasibility.md) |
 | Android boot image | Active slot verified against matching OTA | The active 64 MiB `boot_b` partition is the matching 2020-07-24 OTA boot image followed by zero padding. The live FDT differs from its stored Amber FDT only in splash size. |
 | Memory reservations | Post-handoff layout verified; pre-handoff map open | Android reports the `0x000ff000` splash-to-DFPS gap as System RAM after handoff. Its ownership during UEFI/ABL handoff remains unknown; the runtime UEFI map/HOB is unavailable. |
+| Minimal ADT inputs | Host prototype compiled | [`drafts/amber-platform-minimal.dts`](drafts/amber-platform-minimal.dts) compiles and generates an ADT with eight CPUs, PSCI SMC, and the live GIC registers; it is not a full board tree. |
 | Amber XNU kernel work | Generic host artifact built; Amber code not started | The iPadOS 17.7.11 candidate links only with a temporary null platform-hook shim, inherited BCM2837 build target, and prelink skipped. No Amber board configuration or boot image exists yet. |
 | Bootloader readout | Documented | Fastboot reports `kernel: uefi`, `unlocked: yes`, `secure: yes`, and A/B slots with B active. |
 | iOS boot on Amber | Not tested | No Amber iOS image has been built or booted; no bootloader settings or partitions have been changed. |

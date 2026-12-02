@@ -422,6 +422,7 @@ been compiled or run.
 | Exact active Android DTB/DTBO source | Active `boot_b` exactly matches the matching OTA image. Its embedded Amber FDT is confirmed; the live FDT changes only the splash `reg` size. `dtb_idx`/`dtbo_idx` remain empty. | Identify the UEFI/ABL fixup or overlay that changes that property; compare against the pre-handoff FDT if accessible. |
 | Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff; earlier ownership remains open. | Capture the runtime UEFI memory map/HOB before OS handoff; do not treat post-handoff classification as pre-handoff evidence. |
 | Runtime UEFI memory map/HOB | Not exposed by Android (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). DarwinBoot calls `GetMemoryMap()` before `ExitBootServices()` but currently reports only coalesced excluded ranges when requested. | Apply and host-build [`drafts/darwinboot-memory-map-probe.patch`](../drafts/darwinboot-memory-map-probe.patch), then capture its output on Amber. Treat the HOB list as a separate follow-up. |
+| XNU CPU startup | Amber's eight MPIDRs fit XNU's Affinity0/Affinity1 lookup. A first patch draft now links an eight-slot native kernel on the host. | Move [`drafts/amber-smp.patch`](../drafts/amber-smp.patch) into a pinned SDM630 layer, replace the inherited BCM2837 target, then verify PSCI CPU_ON and each CPU entry on Amber. |
 | Exact running kernel source revision | Binary identity is now verified against the matching OTA: 4.4.206, `-Amber@aosp+`, 2020-07-23 build time, and Amber/SDM630 config. Closest public board-specific source remains Yandex `lineage-17.1` commit `612b7ce2` (4.4.205, `-lineageos`); exact source commit is still unknown. | Locate a verifiable source archive or build manifest for this exact package; until then treat the public branch as the closest reference, not its exact source. |
 | SDM630 shared SoC layer | Not found. Checked EDK2 source has SDM660 but no SDM630 package; only individually matching GIC, timer, and SDHCI facts support limited reuse. | Define a new SDM630 layer from pinned primary sources, or establish a compatible upstream package before selecting reusable code. |
 | Amber board configuration and image | Not started; UEFI FD runtime address/size, full memory ownership, and boot-image settings are not verified. | Fill sourced fields only after resolving the map and active boot inputs; then host-build and inspect the image before any device boot experiment. |
@@ -472,10 +473,11 @@ phone is available.
 ## XNU CPU startup host probe
 
 The scratch iPadOS 17.7.11 build now links a native-only ARM64 Mach-O after
-applying UniXNU's `native-smp-secondary` patch. The build tree has
-`MAX_CPUS = 8` in its inherited BCM2837 machine block, and its reset vector
-matches a secondary CPU using Affinity0 plus Affinity1. The artifact is
-19,075,064 bytes with SHA-256
+applying the Amber-specific draft
+[`amber-smp.patch`](../drafts/amber-smp.patch) from its temporary SoC series.
+The build tree has `MAX_CPUS = 8` in its inherited BCM2837 machine block, and
+its reset vector matches a secondary CPU using Affinity0 plus Affinity1. The
+artifact is 19,075,064 bytes with SHA-256
 `ada4f7b553fa91db1213a6902a7c061c980fbd94213b694d478c339cdc3e9293`.
 UniXNU reports `MH_EXECUTE`, `native-only`, `prelink_skipped: true`, and
 `boot_verified: false`. The temporary build also still needs a scratch null
@@ -491,12 +493,15 @@ separate performance/efficiency types. This is source-level compatibility
 evidence, not proof that PSCI `CPU_ON`, GIC redistributors, or all eight cores
 work on Amber.
 
-The scratch patch is tied to the generic BCM2837 target and is not an Amber
-patch. Before adopting it, create an Amber-scoped configuration symbol, scope
-the `MAX_CPUS` and reset-vector changes to that symbol, place the patch in the
-correct pinned SDM630 XNU series, and verify ordering against the OS boot
-progress patch. Then rebuild with the Amber profile and verify per-core entry
-on the phone. Amber-specific XNU platform code remains unimplemented.
+The prototype patch is scoped by the temporary Amber SoC series, but its source
+changes still use the inherited BCM2837 machine block and `BCM2837` assembly
+define as a build carrier. It is not yet a proper SDM630 machine layer or a
+buildable Amber board profile. Move the changes into a pinned SDM630 XNU
+series, supply a genuine machine configuration, verify patch ordering against
+the OS boot progress patch, and link the platform hook without a null shim.
+Then verify PSCI `CPU_ON`, GIC redistributors and per-core entry on the phone.
+This is the first Amber-specific kernel code prototype; the complete Amber
+platform layer remains unimplemented.
 
 ## Minimal Amber ADT-input prototype
 
@@ -525,10 +530,9 @@ port. The device identity, active boot image, live CPU/PSCI/GIC/timer inputs,
 post-handoff memory map, closest Android kernel source, and current UniXNU
 candidate are established. The outstanding pre-port work is chiefly the
 runtime UEFI/HOB memory map, resolution of the display-gap owner before OS
-handoff, exact Android source provenance, and a sourced SDM630 layer. Amber
-XNU platform code remains at 0%; host-side XNU work has started with an
-eight-core generic kernel artifact, but it still needs a temporary hook shim
-and the inherited non-Amber machine target.
+handoff, exact Android source provenance, and a sourced SDM630 layer. Host
+XNU work has started with an Amber CPU-start patch prototype, but a complete
+Amber platform layer, board profile and device verification remain outstanding.
 
 Raw vendor firmware and full device-tree dumps remain outside Git and the
 tracker. Keep observations, hypotheses and unknowns separate in every new

@@ -429,7 +429,7 @@ separate HOB-list dump remains unimplemented.
 | Exact active Android DTB/DTBO source | Active `boot_b` exactly matches the matching OTA image. Its embedded Amber FDT is confirmed; the live FDT changes only the splash `reg` size. `dtb_idx`/`dtbo_idx` remain empty. | Identify the UEFI/ABL fixup or overlay that changes that property; compare against the pre-handoff FDT if accessible. |
 | Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff; earlier ownership remains open. | Capture the runtime UEFI memory map/HOB before OS handoff; do not treat post-handoff classification as pre-handoff evidence. |
 | Runtime UEFI memory map/HOB | Not exposed by Android (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). The opt-in DarwinBoot map probe now applies to pinned UniXNU and host-builds against pinned Mu_Basecore; it has not run in firmware. | When the phone is available, launch the probe through a supported non-persistent path, record serial/console output, and keep the firmware in control. Add a separate HOB-list dump if the platform exposes the HOB pointer. |
-| XNU CPU startup | The eight MPIDRs fit XNU's Affinity0/Affinity1 lookup. The first eight-slot prototype links on the host, but only under the BCM2837 carrier. | Add SDM630 machine selection to the pinned UniXNU build pipeline, then place the CPU topology and reset-vector changes in a pinned SDM630 SoC series; provide the real platform hook before device CPU_ON tests. |
+| XNU CPU startup | An experimental SDM630 XNU machine target now links on the host, and its reset vector retains both MPIDR affinity levels. The target patch is still a draft; UniXNU’s regular build pipeline selects only BCM2837. | Add machine selection through the pinned UniXNU build pipeline; replace provisional machine settings with sourced SDM630 facts; move shared XNU changes into a pinned SoC series; implement platform hooks before device CPU_ON tests. |
 | Exact running kernel source revision | Binary identity is now verified against the matching OTA: 4.4.206, `-Amber@aosp+`, 2020-07-23 build time, and Amber/SDM630 config. Closest public board-specific source remains Yandex `lineage-17.1` commit `612b7ce2` (4.4.205, `-lineageos`); exact source commit is still unknown. | Locate a verifiable source archive or build manifest for this exact package; until then treat the public branch as the closest reference, not its exact source. |
 | SDM630 shared SoC layer | Not found. Checked EDK2 source has SDM660 but no SDM630 package; only individually matching GIC, timer, and SDHCI facts support limited reuse. | Define a new SDM630 layer from pinned primary sources, or establish a compatible upstream package before selecting reusable code. |
 | Amber board configuration and image | Not started; UEFI FD runtime address/size, full memory ownership, and boot-image settings are not verified. | Fill sourced fields only after resolving the map and active boot inputs; then host-build and inspect the image before any device boot experiment. |
@@ -524,6 +524,30 @@ configuration with only sourced CPU/architecture facts, and rebuild the same
 prototype under that target. The build selection belongs in the pinned UniXNU
 build integration; SoC topology, DTSI, and hardware operations belong in the
 new pinned SDM630 shared layer. Neither integration is present yet.
+
+## Experimental SDM630 machine target
+
+[`drafts/amber-sdm630-machine.patch`](../drafts/amber-sdm630-machine.patch)
+extends the previous CPU-start draft with an XNU `SDM630` machine target. In an
+isolated copy of the already patched XNU tree, the target was added to
+`MakeInc.def`, paired with a temporary machine `MASTER`, given a separately
+exported board header, and assigned an SDM630 Affinity1 reset-vector branch.
+`installhdrs` and the full `build` target completed with
+`MACHINE_CONFIGS=SDM630`. The native output is an 18,803,032-byte arm64
+Mach-O (SHA-256
+`2073675fb2ced893e2371e74a92252ae71e6f5e03ee4256d48519bb3535a57d2`). Its
+`start.o` record carries `ARM64_BOARD_CONFIG_SDM630`, and disassembly confirms
+the reset-vector MPIDR mask is `0xffff`.
+
+This is build-system feasibility evidence, not a board kernel. The temporary
+`MASTER` copies the BCM2837 kernel feature set; `NO_MONITOR`, the provisional
+PMU counter capacity, and several processor header defines need review against
+pinned XNU and Qualcomm/Arm sources. No PSCI, GIC, interrupt, timer, memory,
+platform-power or UEFI handoff implementation is included. The artifact has
+not been prelinked or booted. The draft patch applies after
+[`amber-smp.patch`](../drafts/amber-smp.patch) to the current pinned source
+patch baseline, but the normal UniXNU driver cannot select it yet: the pinned
+build script and profile still hardcode the BCM2837 target and output paths.
 
 ## Minimal Amber ADT-input prototype
 

@@ -144,12 +144,16 @@ The live modem, ADSP, pil-MBA and buffer reservations run consecutively from
 matches support the XBL map's address region and explain several Linux RAM
 holes, but they do not capture the UEFI HOB.
 
-There is a remaining display-size difference: the live splash reservation is
-`0x9d400000/0x02300000`, one MiB shorter than XBL's
-`0x9d400000/0x02400000`; the separate `dfps_data_mem` uses only the last 4 KiB
-of that additional MiB. Android reports 3,830,440 kB total memory and
-163,840 kB CMA. Keep XBL values as candidates until the display discrepancy and
-runtime UEFI memory map are resolved; do not use them as final board constants.
+The public Yandex `lineage-17.1` SDM630 base DTS defines a
+`0x023ff000` splash range plus a 4 KiB DFPS range, exactly filling XBL's
+`0x02400000` display reservation. The live tree on this phone instead reports
+`0x02300000` for splash and the same 4 KiB DFPS range, leaving `0x000ff000`
+between them. This is a source-versus-device difference; the exact loaded tree
+revision remains unverified because its `compatible` property was not read.
+Android reports 3,830,440 kB total memory and 163,840 kB CMA. Keep XBL values
+as candidates until the discrepancy and runtime UEFI memory map are resolved;
+do not use them as final board constants. See the
+[Yandex SDM630 base DTS](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/sdm630.dtsi#L408-L415).
 The package also contains `YandexPhone1` identity strings and an `8710` build
 path, broadly consistent with the phone's earlier fastboot version `8710-01`.
 See the official

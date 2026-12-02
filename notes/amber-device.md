@@ -149,6 +149,16 @@ confirms the general address region but not the exact XBL reservation layout
 or the runtime UEFI HOB; retain the discrepancy and do not use the XBL strings
 as final board constants.
 
+The public Yandex `lineage-17.1` SDM630 base DTS defines `splash_region` at
+`0x9d400000` with size `0x023ff000`, followed by a 4 KiB `dfps_data_mem` at
+`0x9f7ff000`. Together they span exactly `0x02400000`, matching the XBL
+`Display Reserved` length. The live properties on this phone instead report
+`splash_region` size `0x02300000` and the same 4 KiB DFPS block, leaving an
+unlabeled `0x000ff000` gap. This indicates the loaded device tree differs from
+that public base source or is modified by an overlay; `/proc/device-tree/compatible`
+was not read, so the exact tree revision is still unknown. Source:
+[Yandex SDM630 base DTS](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/sdm630.dtsi#L408-L415).
+
 The ABL and XBL images contain `YandexPhone1` and `YANDEX LLC` identity strings,
 and XBL includes the build label `BOOT.XF.1.4-00270-S660LZB-2` under an `8710`
 official-build path. The connected phone's earlier fastboot query reported

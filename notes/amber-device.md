@@ -21,6 +21,8 @@ bootloader settings or partitions were changed.
 | Live device-tree memory banks | `0x80000000/0x80000000` and `0x100000000/0x7e4c0000` (base/size) |
 | Live device-tree GICv3 registers | Distributor `0x17a00000/0x10000`; redistributor `0x17b00000/0x100000`; stride `0x20000` |
 | Live ARM architectural timer | `19.2 MHz` (`0x124f800`) |
+| Live eMMC boot controller | `qcom,sdhci-msm-v5`; host `0x0c0c4000/0x1000`, command queue `0x0c0c5000/0x1000`, SPIs 110 and 112, 8-bit bus |
+| Live display panel selector | Linux boot arguments select HX83112A Truly 1080p video configuration; the physical module remains unverified |
 | Live display splash reservation | `0x9d400000/0x02300000` (base/size) |
 | Android | Android 10, LineageOS 17.1-based build |
 | Physical display mode | 1080 × 2160 |
@@ -48,11 +50,11 @@ names and capabilities. `getevent -lp` lists metadata only; no touch events
 were collected. `readlink /sys/bus/i2c/devices/4-0048/driver` returned
 `../../../../../bus/i2c/drivers/himax_tp`. The normal shell was denied access to
 `/proc/device-tree/compatible` and `/proc/cmdline` on the first pass. A later
-temporary rooted ADB session read the compatible and model properties;
-`/proc/cmdline` remains unread. The live flat device-tree blob was copied to
-temporary host storage for local read-only analysis. Its SHA-256 is
-`5406abaed457f49d5ea4a0b56992153cd6b5c22ee27b55bc09b9989854909837` (304,997
-bytes); the raw blob was not added to this repository or the tracker.
+temporary rooted ADB session read the compatible and model properties. It also
+extracted the Linux panel selector from the live FDT without retaining the
+full boot-argument string. The raw live flat device tree and decompiled text
+were kept in temporary host storage during read-only analysis, then deleted;
+neither is included in this repository or the tracker.
 `cat /proc/meminfo` reported the aggregate memory values above; these do not
 identify the physical RAM base or its reserved ranges.
 
@@ -225,14 +227,13 @@ using them as implementation constants. Public tree data references `qcwcn`
 Wi-Fi and `cherokee` Bluetooth stacks; those labels do not identify exact radio
 parts.
 
-The exact display panel and Himax assembly variant remain unconfirmed on this
-handset. Amber's public kernel source selects an HX83112A Truly panel in its
-Yandex SDM630 device tree. A later read of the live tree's compatible property
-returned `qcom,sdm630-mtp`, `qcom,sdm630`, and `qcom,mtp`; this confirms the MTP
-tree family but not the exact source revision or physical panel variant. The
-Wi-Fi combo chip also remains unknown. Rooted debugging was temporarily
-enabled for read-only XBL and device-tree inspection, then turned off. The raw
-live device tree stayed in temporary storage and was not committed.
+The live Linux boot arguments select the HX83112A Truly 1080p video panel
+configuration, and the live device tree reports the Himax touchscreen on I²C
+address `0x48`. This narrows the active software configuration, but the
+physical panel and Himax assembly variants remain unverified. The Wi-Fi combo
+chip also remains unknown. Rooted debugging was temporarily enabled for
+read-only XBL and device-tree inspection, then turned off; the raw tree and
+decompiled text were deleted after extracting the needed fields.
 
 ## Porting references
 

@@ -67,11 +67,13 @@ core resource values:
 | --- | --- | --- | --- |
 | GICv3 | Distributor `0x17a00000/0x10000`, redistributor `0x17b00000/0x100000`, stride `0x20000` | Same bases and compatible | Strong candidate for shared interrupt-controller handling. |
 | ARM architectural timer | `19.2 MHz` | `19.2 MHz` | Same timebase value in the Amber live FDT and Clover DTS reference. |
+| SDHCI boot storage | `qcom,sdhci-msm-v5`, host `0x0c0c4000`, command queue `0x0c0c5000`, SPIs 110/112, 8-bit bus | Same host and command-queue bases and SPIs 110/112 | Strong reason to inspect the Clover SDHCI register driver; clocks, ICE, and firmware handoff still need Amber evidence. |
 | SoC identity | SDM630, msm-id 318 | SDM660, msm-id 317 | Different SoC identifiers; keep the profiles distinct. |
 | CPU layout | Eight Cortex-A53 cores on Amber | SDM660 reference has a different big/little core configuration | Do not reuse the CPU map or performance assumptions. |
 
-Amber GIC and timer values above come from the live FDT, whose SHA-256 is recorded in the
-[device inspection note](./amber-device.md). Sources: [Yandex SDM630 DTS](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/sdm630.dtsi),
+Amber GIC, timer, and storage values above come from the live FDT; the decoded
+values are recorded in the [device inspection note](./amber-device.md). Sources:
+[Yandex SDM630 DTS](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/sdm630.dtsi),
 [Clover SDM660 DTS reference](../references/clover/notes/sources/sdm660/sdm660.dtsi),
 and [UniXNU-Lavender's pinned board facts](https://github.com/Chromitsune/UniXNU-Lavender).
 
@@ -130,8 +132,9 @@ The live Android input name `himax-touchscreen`, I²C device `4-0048` bound to
 `himax_tp`, and its 1080 × 2160 coordinate range agree with this source. A
 read-only dump of the live flat device tree reports compatible values
 `qcom,sdm630-mtp`, `qcom,sdm630`, and `qcom,mtp`, which confirms the MTP tree
-family. This still does not identify the exact source revision or physical
-Himax assembly variant. Treat these GPIO and panel values as source-backed
+family. The live Linux boot arguments select its HX83112A Truly 1080p video
+configuration. This still does not establish the physical panel or Himax
+assembly variant. Treat these GPIO and panel values as source-backed
 candidates for review, not yet as Amber UniXNU board settings.
 
 ## Boot-chain implications
@@ -201,7 +204,7 @@ yet been booted through `fastboot boot` on this device.
 | Is there a documented SDM630 UniXNU profile or Amber firmware bundle in the checked indexes? | No. The current UniXNU registry has no SDM630 entry, the Project-Silicium Device-Binaries index has no Amber directory, and the Renegade Project device list has no SDM630 device; independent work may exist elsewhere. |
 | Is there a nearby EDK2 source to compare? | Yes. edk2-porting/edk2-msm has SDM660 shared configuration plus Clover and Wayne board configs. It is comparison material only until SDM630 compatibility and Amber firmware inputs are verified. |
 | What does the live phone report for its SoC? | `soc_id=318`, `machine=SDM630`; the CPU hardware string also says SDM630. |
-| What panel/touch source is selected for Amber Android? | Yandex DTS selects HX83112A Truly with Himax I²C input; the live unit's exact panel and Himax variant remain unconfirmed. |
+| What panel/touch source is selected for Amber Android? | The live boot arguments select HX83112A Truly 1080p video configuration; the physical panel and Himax assembly variants remain unconfirmed. |
 | Which bootloader partitions are exposed by name? | `xbl_a`/`xbl_b` and `abl_a`/`abl_b`; no standalone `uefi` label. Active `xbl_b` matches the package image plus zero padding; `xbl_a` was not checked. |
 | Can ADB read those partitions as root? | Rooted debugging was temporarily enabled for read-only XBL hashing and selected memory properties, then turned off. The normal shell is UID 2000. |
 | Can fastboot fetch the active XBL for comparison? | No. With slot `b` active, `fastboot fetch xbl_b` returned `Device does not support fetch command`; no partition data transferred. |

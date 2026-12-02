@@ -13,6 +13,7 @@ bootloader settings or partitions were changed.
 | Codename | `Amber` |
 | Board platform property | `sdm660` |
 | SoC sysfs identity | `soc_id=318`, `machine=SDM630` |
+| Live device-tree identity | Compatible: `qcom,sdm630-mtp`, `qcom,sdm630`, `qcom,mtp`; model: `Qualcomm Technologies, Inc. SDM 630 PM660 + PM660L MTP` |
 | `ro.soc.model` | Empty |
 | CPU hardware string | `Qualcomm Technologies, Inc SDM630` |
 | CPU cores | 8 × Cortex-A53, ARMv8-A |
@@ -33,7 +34,7 @@ bootloader settings or partitions were changed.
 | Active slot | `b` of 2 |
 | Boot partition size | `boot_a` and `boot_b`: 64 MiB each |
 | Bootloader version | `8710-01` |
-| ADB root access | Temporarily enabled for read-only XBL and device-tree memory queries, then disabled; current ADB shell is UID 2000 (`shell`) |
+| ADB root access | Temporarily enabled for read-only XBL and live device-tree inspection, then disabled; current ADB shell is UID 2000 (`shell`) |
 
 ## Read-only probe provenance
 
@@ -44,7 +45,12 @@ properties; `cat /sys/devices/soc0/soc_id` and `machine`; `wm size`;
 names and capabilities. `getevent -lp` lists metadata only; no touch events
 were collected. `readlink /sys/bus/i2c/devices/4-0048/driver` returned
 `../../../../../bus/i2c/drivers/himax_tp`. The normal shell was denied access to
-`/proc/device-tree/compatible` and `/proc/cmdline`, so they were left unread.
+`/proc/device-tree/compatible` and `/proc/cmdline` on the first pass. A later
+temporary rooted ADB session read the compatible and model properties;
+`/proc/cmdline` remains unread. The live flat device-tree blob was copied to
+temporary host storage for local read-only analysis. Its SHA-256 is
+`5406abaed457f49d5ea4a0b56992153cd6b5c22ee27b55bc09b9989854909837` (304,997
+bytes); the raw blob was not added to this repository or the tracker.
 `cat /proc/meminfo` reported the aggregate memory values above; these do not
 identify the physical RAM base or its reserved ranges.
 
@@ -55,7 +61,11 @@ reported `00 00 00 02`. The raw `memory/reg` bytes were
 decoding to banks `0x80000000/0x80000000` and `0x100000000/0x7e4c0000`
 (base/size). `reserved-memory/splash_region@9d400000/reg` returned
 `00 00 00 00 9d 40 00 00 00 00 00 00 02 30 00 00`, decoding to
-`0x9d400000/0x02300000`. No raw device-tree files were copied.
+`0x9d400000/0x02300000`. The live compatible tuple identifies the SDM630 MTP
+tree family, but does not identify its exact source revision. Rooted debugging
+was turned off afterward; ADB is back to UID 2000 (`shell`). Linux exposes
+`/sys/firmware/fdt` on this build but no `/sys/firmware/efi` memory-map
+directory, so the runtime UEFI memory map/HOB remains unavailable.
 
 Selected live `reserved-memory/*/reg` properties decoded as follows:
 
@@ -154,9 +164,10 @@ The public Yandex `lineage-17.1` SDM630 base DTS defines `splash_region` at
 `0x9f7ff000`. Together they span exactly `0x02400000`, matching the XBL
 `Display Reserved` length. The live properties on this phone instead report
 `splash_region` size `0x02300000` and the same 4 KiB DFPS block, leaving an
-unlabeled `0x000ff000` gap. This indicates the loaded device tree differs from
-that public base source or is modified by an overlay; `/proc/device-tree/compatible`
-was not read, so the exact tree revision is still unknown. Source:
+unlabeled `0x000ff000` gap. The live compatible tuple is
+`qcom,sdm630-mtp`, `qcom,sdm630`, `qcom,mtp`, which confirms the MTP tree family
+but not its exact source revision. The size difference therefore remains
+attributable to an unknown source revision or runtime overlay. Source:
 [Yandex SDM630 base DTS](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/sdm630.dtsi#L408-L415).
 
 The ABL and XBL images contain `YandexPhone1` and `YANDEX LLC` identity strings,
@@ -214,11 +225,12 @@ parts.
 
 The exact display panel and Himax assembly variant remain unconfirmed on this
 handset. Amber's public kernel source selects an HX83112A Truly panel in its
-Yandex SDM630 device tree, but the normal ADB shell could not read
-`/proc/device-tree/compatible` to verify the loaded tree. The Wi-Fi combo chip
-also remains unknown. Rooted debugging was temporarily enabled for read-only
-XBL hashing and selected memory properties, then turned off; no raw
-device-tree files were copied.
+Yandex SDM630 device tree. A later read of the live tree's compatible property
+returned `qcom,sdm630-mtp`, `qcom,sdm630`, and `qcom,mtp`; this confirms the MTP
+tree family but not the exact source revision or physical panel variant. The
+Wi-Fi combo chip also remains unknown. Rooted debugging was temporarily
+enabled for read-only XBL and device-tree inspection, then turned off. The raw
+live device tree stayed in temporary storage and was not committed.
 
 ## Porting references
 

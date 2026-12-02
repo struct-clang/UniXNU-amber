@@ -103,12 +103,12 @@ leads:
 | [Yandex panel DTSI](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/yandex/sdm630-mdss-panels.dtsi) | Includes `dsi-panel-hx83112a-truly-1080p-video.dtsi`. |
 
 The live Android input name `himax-touchscreen`, I²C device `4-0048` bound to
-`himax_tp`, and its 1080 × 2160 coordinate range agree with this source. This
-strongly matches the Yandex DTS touch configuration. It does not prove which
-Himax assembly variant is fitted or which device tree was loaded, because the
-normal ADB shell could not read `/proc/device-tree/compatible`. Treat these
-GPIO and panel values as source-backed candidates for review, not yet as Amber
-UniXNU board settings.
+`himax_tp`, and its 1080 × 2160 coordinate range agree with this source. A
+read-only dump of the live flat device tree reports compatible values
+`qcom,sdm630-mtp`, `qcom,sdm630`, and `qcom,mtp`, which confirms the MTP tree
+family. This still does not identify the exact source revision or physical
+Himax assembly variant. Treat these GPIO and panel values as source-backed
+candidates for review, not yet as Amber UniXNU board settings.
 
 ## Boot-chain implications
 
@@ -148,8 +148,11 @@ The public Yandex `lineage-17.1` SDM630 base DTS defines a
 `0x023ff000` splash range plus a 4 KiB DFPS range, exactly filling XBL's
 `0x02400000` display reservation. The live tree on this phone instead reports
 `0x02300000` for splash and the same 4 KiB DFPS range, leaving `0x000ff000`
-between them. This is a source-versus-device difference; the exact loaded tree
-revision remains unverified because its `compatible` property was not read.
+between them. A read-only live-tree dump confirms compatible values
+`qcom,sdm630-mtp`, `qcom,sdm630`, and `qcom,mtp`, but these do not identify the
+exact source revision. The cause of the one-MiB difference remains unknown.
+The kernel exposes `/sys/firmware/fdt` but no `/sys/firmware/efi` memory-map
+directory, so no runtime UEFI memory map/HOB was available to compare.
 Android reports 3,830,440 kB total memory and 163,840 kB CMA. Keep XBL values
 as candidates until the discrepancy and runtime UEFI memory map are resolved;
 do not use them as final board constants. See the
@@ -183,7 +186,7 @@ yet been booted through `fastboot boot` on this device.
 | Is the SDM660 reference directly reusable? | Unknown. The Android BSP shares an `sdm660` label, but Amber's device sources identify Snapdragon 630. Hardware compatibility has not been established. |
 | Is an Amber `board.toml` ready to write? | No. The matching shared SoC source and board-level inputs have not been verified. |
 | Has UniXNU booted on Amber? | No. No Amber image exists yet, and `fastboot boot` has not been tried. |
-| Is the handset currently available over ADB? | Yes. `/proc/device-tree/compatible` remains unread; the normal shell was denied access before the temporary root session. |
+| Is the handset currently available over ADB? | Yes. The live tree reports `qcom,sdm630-mtp`, `qcom,sdm630`, and `qcom,mtp`; rooted debugging is off and the shell is back to UID 2000. |
 
 ## Next investigation
 

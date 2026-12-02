@@ -227,6 +227,16 @@ It does not establish the runtime load address, available services, or a
 UniXNU-compatible Mu-Silicium firmware volume. No XBL/ABL image was flashed or
 manually booted.
 
+A read-only disassembly of the supplied XBL ELF (`llvm-objdump -d
+--no-show-raw-insn`, SHA-256 above) found no CPUECTLR_EL1
+(`S3_1_C15_C2_1`) or EL3 alias (`S3_6_C15_C2_1`) transfer, and no ACTLR_EL2
+or ACTLR_EL3 access, in its executable load segments. It did contain a
+sequence at virtual address `0x1469c140` that clears ACTLR_EL1 and several
+other EL1 registers. This binary inspection gives no direct evidence that
+XBL sets Cortex-A53 SMPEN or permits a later EL1 write. It cannot rule out
+setup by earlier secure firmware, ROM, or another component absent from this
+archive, and it does not reveal the live register state at OS handoff.
+
 XBL's embedded platform configuration strings include these candidate memory
 entries:
 

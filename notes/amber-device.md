@@ -16,6 +16,7 @@ bootloader settings or partitions were changed.
 | `ro.soc.model` | Empty |
 | CPU hardware string | `Qualcomm Technologies, Inc SDM630` |
 | CPU cores | 8 × Cortex-A53, ARMv8-A |
+| Android-visible memory | `/proc/meminfo`: `MemTotal=3830440 kB`, `CmaTotal=163840 kB` |
 | Android | Android 10, LineageOS 17.1-based build |
 | Physical display mode | 1080 × 2160 |
 | Runtime graphics | Qualcomm Adreno 508, OpenGL ES 3.2 |
@@ -41,7 +42,9 @@ properties; `cat /sys/devices/soc0/soc_id` and `machine`; `wm size`;
 names and capabilities. `getevent -lp` lists metadata only; no touch events
 were collected. `readlink /sys/bus/i2c/devices/4-0048/driver` returned
 `../../../../../bus/i2c/drivers/himax_tp`. The normal shell was denied access to
-`/proc/device-tree/compatible`, so it was left unread.
+`/proc/device-tree/compatible` and `/proc/cmdline`, so they were left unread.
+`cat /proc/meminfo` reported the aggregate memory values above; these do not
+identify the physical RAM base or its reserved ranges.
 
 The read-only command `ls -1 /dev/block/by-name` showed the bootloader labels
 listed above; partition contents were not read. The absence of a `uefi` label
@@ -79,6 +82,32 @@ the connected handset, nor does the file offset establish the runtime load
 address, available services, or a UniXNU-compatible Mu-Silicium firmware
 volume. No XBL/ABL image was flashed or booted.
 
+XBL's embedded platform configuration strings include these candidate memory
+entries:
+
+| Label | Base | Length | XBL entry type |
+| --- | ---: | ---: | --- |
+| Kernel | `0x80000000` | `0x05800000` | `Reserv` |
+| DXE Heap | `0x94000000` | `0x09400000` | `Conv` |
+| Display Reserved | `0x9d400000` | `0x02400000` | `LdData` |
+| FV Region | `0x9f800000` | `0x00200000` | `BsData` |
+| ABOOT FV | `0x9fa00000` | `0x00200000` | `Reserv` |
+| UEFI FD | `0x9fc00000` | `0x00300000` | `BsData` |
+| UEFI Stack | `0x9ff90000` | `0x00040000` | `BsData` |
+
+These are strings embedded in the supplied XBL image, including an entry named
+`UEFI FD`; they are not a captured live UEFI memory map or verified firmware
+HOB. The UEFI FD range is a candidate base/size for investigation, not an
+Amber board setting. Android reports 3,830,440 kB total memory and 163,840 kB
+CMA, but those totals do not independently confirm the listed physical ranges.
+
+The ABL and XBL images contain `YandexPhone1` and `YANDEX LLC` identity strings,
+and XBL includes the build label `BOOT.XF.1.4-00270-S660LZB-2` under an `8710`
+official-build path. The connected phone's earlier fastboot query reported
+bootloader version `8710-01`, which is a broad family/version match. These
+strings were not cryptographically validated and do not prove that the local
+images are byte-for-byte identical to the handset's active firmware slots.
+
 The archive also contains a 53,604,352-byte `boot.img`. Its Android header
 reports version 1, 4096-byte pages, a kernel size of `0x2ce4a31`, and a
 ramdisk size of `0x637b8e`; the second-stage image size is zero. Its SHA-256
@@ -115,8 +144,8 @@ The exact display panel and Himax assembly variant remain unconfirmed on this
 handset. Amber's public kernel source selects an HX83112A Truly panel in its
 Yandex SDM630 device tree, but the normal ADB shell could not read
 `/proc/device-tree/compatible` to verify the loaded tree. The Wi-Fi combo chip
-also remains unknown. No elevated access was used and no raw device-tree files
-were copied.
+also remains unknown. No device root access was used and no raw device-tree
+files were copied.
 
 ## Porting references
 
@@ -135,9 +164,10 @@ entry or Amber-specific boot result has been found.
   reports `unlocked: yes` and `secure: yes`; this alone does not establish all
   boot-chain behavior.
 - Which boot firmware partition on the connected handset matches the local
-  stock package? The package's XBL image contains UEFI code, but the phone's
+  stock package? Vendor identity strings and the `8710` build label broadly
+  match the phone's earlier `8710-01` fastboot report, but the phone's
   `xbl_a`/`xbl_b` contents have not been read; ADB root is disabled on this
-  build. The package-to-device revision match is not yet verified.
+  build. Exact package-to-device revision identity is unverified.
 - Can an Amber-specific image be temporarily booted without changing persistent
   partitions? No Amber image exists yet, and temporary boot has not been tried.
 - Is any existing UniXNU kernel or userspace build compatible with Amber? This

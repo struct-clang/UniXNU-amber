@@ -35,6 +35,26 @@ comparison material. It does not prove that their controller revisions,
 register maps, interrupt wiring, firmware interfaces, or CPU description match
 Amber.
 
+## Shared-resource comparison
+
+The public Yandex SDM630 DTS and preserved Clover SDM660 DTS share two important
+core resource values:
+
+| Resource | Amber-side Android DTS | Clover SDM660 reference | Readout |
+| --- | --- | --- | --- |
+| GICv3 | Distributor `0x17a00000`, redistributor `0x17b00000` | Same bases and compatible | Strong candidate for shared interrupt-controller handling. |
+| ARM architectural timer | `19.2 MHz` | `19.2 MHz` | Same timebase value in both DTS sources. |
+| SoC identity | SDM630, msm-id 318 | SDM660, msm-id 317 | Different SoC identifiers; keep the profiles distinct. |
+| CPU layout | Eight Cortex-A53 cores on Amber | SDM660 reference has a different big/little core configuration | Do not reuse the CPU map or performance assumptions. |
+
+Sources: [Yandex SDM630 DTS](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/sdm630.dtsi),
+[Clover SDM660 DTS reference](../references/clover/notes/sources/sdm660/sdm660.dtsi),
+and [UniXNU-Lavender's pinned board facts](https://github.com/Chromitsune/UniXNU-Lavender).
+
+Inference: matching GIC and timer values make limited platform-code reuse
+plausible. They do not prove that the complete SDM660 profile, PMIC wiring,
+memory map, storage controller setup, GPU, or firmware path can be reused.
+
 ## Reference-port comparison
 
 | Port | Why it is useful | Important difference or limit |

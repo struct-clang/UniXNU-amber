@@ -218,6 +218,21 @@ Their SHA-256 digests are `d334e6db277af075f734aaab23f9c3783c633fca233468fe2999a
 and `cc713cfd89c7a45ced3aec8450feefd98355f4f4ab583357d3bbf72c147210ea`,
 respectively.
 
+The archive's `boot.img` has SHA-256
+`97c67fa5f0e0a01de4a85d5d9b598077be119cf5de6815a7e742074d6760b14e`. Its
+ramdisk identifies model `YNDX-000SB`, device `Amber`, and build fingerprint
+`Yandex/Amber/Amber:9/8710.2.A.0037.20201023/10232034:user/release-keys`.
+The gzip kernel reports `Linux version 4.4.153-perf+` and build time
+`Fri Oct 23 21:43:46 CST 2020`. Its embedded `IKCONFIG` archive has SHA-256
+`17631c0cbf653f1e0119bbb2e6065f70627cdd30d3fa2338f52cbe86601566f5` and
+sets `CONFIG_ARCH_SDM630=y`, `CONFIG_NR_CPUS=8`, and
+`CONFIG_LOCALVERSION="-perf"`; `CONFIG_MACH_YANDEX_AMBER` is unset. This
+confirms the package is for Amber and provides an older SDM630 kernel/config
+reference, but it does not match the active July image. The active OTA kernel
+reports `4.4.206-Amber@aosp+` and its embedded config sets
+`CONFIG_MACH_YANDEX_AMBER=y`. Neither binary identifies the exact source
+revision used for the active build.
+
 Both ELFs contain a structurally bounded, checksum-valid UEFI firmware volume:
 the ABL volume starts at file offset `0x3000` and has length `0x22000`; the
 XBL volume starts at `0x7e6c0` and has length `0x1b5800`. XBL strings include

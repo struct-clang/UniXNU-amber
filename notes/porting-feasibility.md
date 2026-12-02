@@ -159,6 +159,16 @@ and
 trees report 4.4.181. This check is bounded to those public repositories and
 does not rule out an unpublished build tree or another mirror.
 
+A separate [SourceForge Amber project](https://sourceforge.net/projects/lineageos-17-1-amber/files/)
+lists `CompileLineageOS17-1-Amber-v1.tar.gz` (3.1 GB, uploaded 2026-06-20).
+That project's [Code page](https://sourceforge.net/p/lineageos-17-1-amber/code/)
+reports no commits. The listing does not tie the later archive to the July
+2020 ROM or give a source manifest, so its contents remain an unverified lead
+rather than evidence for the running kernel's source revision. I did not
+download the 3.1 GB archive. Before treating it as a match, inspect its
+device/kernel manifests and compare the kernel Makefile, defconfig, and source
+history against the 4.4.206 binary.
+
 ## Boot-chain implications
 
 Fastboot on the live handset reports `kernel: uefi`. This confirms that the

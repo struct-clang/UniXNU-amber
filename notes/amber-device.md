@@ -133,8 +133,9 @@ probe, `adb root` returned `ADB Root access is disabled by system setting`, and
 ## Local stock-firmware package inspection
 
 A user-provided stock-firmware archive (`stock-firmware-2020-10-23.tar.bz2`)
-was inspected on the host. Only its `abl.img` and `xbl.img` members were
-extracted to temporary storage; neither binary was added to this repository.
+was inspected on the host. Its `abl.img`, `xbl.img`, and `boot.img` members
+were extracted to temporary storage for read-only inspection; no archive
+binary was added to this repository or tracker.
 The images identify as 32-bit ARM ABL and 64-bit AArch64 XBL ELF executables.
 Their SHA-256 digests are `d334e6db277af075f734aaab23f9c3783c633fca233468fe2999a0a414f5f4ce`
 and `cc713cfd89c7a45ced3aec8450feefd98355f4f4ab583357d3bbf72c147210ea`,
@@ -224,7 +225,19 @@ digest is `97c67fa5f0e0a01de4a85d5d9b598077be119cf5de6815a7e742074d6760b14e`.
 The command line identifies a Qualcomm Android boot and a `user` build
 variant. These are stock-package packaging clues, not a confirmed description
 of the handset's currently installed boot image or the settings required by
-an Amber UniXNU image. The stock kernel and ramdisk were not extracted.
+an Amber UniXNU image. The kernel and ramdisk were not separately extracted.
+
+A bounded scan of this stock `boot.img` found five valid flattened-device-tree
+candidates with compatible `qcom,sdm630-mtp`, `qcom,sdm630`, `qcom,mtp`. The
+candidate whose model string exactly matches the live phone's model is
+`Qualcomm Technologies, Inc. SDM 630 PM660 + PM660L MTP`. All five candidates
+report `splash_region` at `0x9d400000/0x023ff000` and `dfps_data_mem` at
+`0x9f7ff000/0x1000`. This agrees with the public Yandex base DTS and XBL's
+36 MiB display reservation, but differs from the live tree's
+`0x02300000` splash range. The stock boot image is not the active Android 10
+boot image, so its matching model and reservation values do not identify the
+exact tree currently loaded by the phone. Candidate blobs were parsed in
+memory; no device-tree file was retained in the repository or tracker.
 
 The Android `sdm660` platform property and the CPU's `SDM630` hardware string
 are both retained as observations. The live sysfs identity (`soc_id=318`,

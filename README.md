@@ -11,6 +11,7 @@ They are not an Amber configuration and have not been validated on Amber.
 | --- | --- | --- |
 | Device identification | Documented | [`notes/amber-device.md`](notes/amber-device.md) |
 | SoC support fit | Under investigation | [`notes/porting-feasibility.md`](notes/porting-feasibility.md) |
+| Stock firmware | Partially inspected | XBL and stock `boot.img` inputs are documented; the runtime UEFI memory map/HOB remains unavailable. |
 | Amber board description and build | Not started | No Amber board configuration or build exists in this repository yet. |
 | Bootloader readout | Documented | Fastboot reports `kernel: uefi`, `unlocked: yes`, `secure: yes`, and A/B slots with B active. |
 | iOS boot on Amber | Not tested | No Amber iOS image has been built or booted; no bootloader settings or partitions have been changed. |
@@ -29,8 +30,10 @@ number or account data is recorded here.
 
 1. Locate a matching UniXNU SDM630 shared layer or define what a new one needs;
    keep SDM660 reuse limited to individually checked interfaces.
-2. Obtain Amber's own boot-firmware inputs from an authorized package or
-   read-only device access, then source boot-image, memory-map, and storage data.
+2. Identify the active Android boot-tree source and obtain the runtime UEFI
+   memory map/HOB if available. The supplied stock image is a comparison
+   reference; its matching MTP DTB uses a different splash size from the live
+   tree.
 3. Add an Amber board description and bring-up notes with citations for every
    hardware-specific value.
 4. Validate each stage with logs from the actual handset before marking it

@@ -159,6 +159,14 @@ or the required settings for a custom image. The package does not provide an
 Amber-specific Mu-Silicium volume or prove which stock firmware services can
 be reused.
 
+A bounded scan of that stock `boot.img` found five valid compiled device-tree
+candidates for the SDM630 MTP family. One candidate's model string matches the
+live phone's model exactly; all five give splash `0x9d400000/0x023ff000` and
+DFPS `0x9f7ff000/0x1000`. This confirms the stock package's MTP display-memory
+layout and agrees with the Yandex base DTS and XBL reservation. It does not
+identify the tree loaded by the current Android 10 system, and the candidates
+were parsed in memory rather than saved as vendor files.
+
 XBL's embedded configuration strings list candidate regions including a
 3 MiB `UEFI FD` at `0x9fc00000`, a 148 MiB DXE heap at `0x94000000`, a kernel
 reservation at `0x80000000` of length `0x05800000`, and a 36 MiB display
@@ -188,8 +196,11 @@ uses a `0x02300000` splash range and a 1 MiB DFPS region at `0x9f700000`.
 The live tree combines the 35 MiB splash size seen in that SDM660 snapshot
 with the final-page DFPS address seen in the newer SDM630 layout. This is
 consistent with differing source layering, source revision, or an overlay;
-the exact loaded input is unknown. The `0x000ff000` gap has no named
-reserved-memory node, and must not be treated as free or firmware memory.
+the exact loaded input is unknown. The matching-model DTB candidate in the
+user-provided stock `boot.img` has the Yandex base-DTS layout, so that stock
+image alone does not explain the live difference. The `0x000ff000` gap has no
+named reserved-memory node, and must not be treated as free or firmware
+memory.
 
 The kernel exposes `/sys/firmware/fdt` but no `/sys/firmware/efi` memory-map
 directory, so no runtime UEFI memory map/HOB was available to compare.

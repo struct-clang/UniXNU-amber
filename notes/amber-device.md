@@ -24,6 +24,7 @@ bootloader settings or partitions were changed.
 | Partition layout | A/B boot, system, and vendor entries are present in by-name listing |
 | AVB state | `orange` |
 | Fastboot product | `Yandex_Phone` |
+| Fastboot kernel interface | `uefi` |
 | Fastboot lock and secure variables | `unlocked: yes`; `secure: yes` |
 | Active slot | `b` of 2 |
 | Boot partition size | `boot_a` and `boot_b`: 64 MiB each |
@@ -40,9 +41,11 @@ were collected. `readlink /sys/bus/i2c/devices/4-0048/driver` returned
 `../../../../../bus/i2c/drivers/himax_tp`. The normal shell was denied access to
 `/proc/device-tree/compatible`, so it was left unread.
 
-Fastboot's `is-userspace` variable was unsupported. The device was returned to
-Android with `fastboot reboot`, and ADB confirmed it online afterward. No
-unlock, image-boot, erase, or flash command was issued.
+Fastboot returned `kernel: uefi`; this is a bootloader variable observation,
+not proof that an external UEFI image or UniXNU can boot. Its `is-userspace`
+variable was unsupported. The device was returned to Android with
+`fastboot reboot`, and ADB confirmed it online afterward. No unlock, image-boot,
+erase, or flash command was issued.
 
 The Android `sdm660` platform property and the CPU's `SDM630` hardware string
 are both retained as observations. The live sysfs identity (`soc_id=318`,

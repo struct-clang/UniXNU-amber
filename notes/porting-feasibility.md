@@ -40,6 +40,16 @@ Snapdragon families, but this list is not a complete record of every UEFI
 project or historical release. No ready SDM630 UEFI base has been identified
 in the sources checked so far.
 
+There is a closer code reference: the public
+[edk2-porting/edk2-msm repository](https://github.com/edk2-porting/edk2-msm)
+contains a [shared SDM660 configuration](https://github.com/edk2-porting/edk2-msm/blob/master/configs/sdm660.conf)
+and board configs for [Clover](https://github.com/edk2-porting/edk2-msm/blob/master/configs/devices/clover.conf)
+and [Wayne](https://github.com/edk2-porting/edk2-msm/blob/master/configs/devices/wayne.conf).
+Its SDM660 FD base and size are inputs for those builds only. They are not
+Amber values and must not be copied into an Amber config without independent
+device evidence. This may provide code to compare after controller and
+firmware-interface compatibility is established; it is not an SDM630 port.
+
 UniXNU's [SoC support guide](https://unixnu.com/porting/soc-support) says to
 compare SoC resources and platform operations, then either select a matching
 shared SoC repository or create one before finishing the device repository.
@@ -128,8 +138,10 @@ yet been booted through `fastboot boot` on this device.
 | --- | --- |
 | Is there an Amber-specific UniXNU port? | None found in the current UniXNU device registry. |
 | Is there a documented SDM630 UniXNU profile or Amber firmware bundle in the checked indexes? | No. The current UniXNU registry has no SDM630 entry, the Project-Silicium Device-Binaries index has no Amber directory, and the Renegade Project device list has no SDM630 device; independent work may exist elsewhere. |
+| Is there a nearby EDK2 source to compare? | Yes. edk2-porting/edk2-msm has SDM660 shared configuration plus Clover and Wayne board configs. It is comparison material only until SDM630 compatibility and Amber firmware inputs are verified. |
 | What does the live phone report for its SoC? | `soc_id=318`, `machine=SDM630`; the CPU hardware string also says SDM630. |
 | What panel/touch source is selected for Amber Android? | Yandex DTS selects HX83112A Truly with Himax I²C input; the live unit's exact panel and Himax variant remain unconfirmed. |
+| Which bootloader partitions are exposed by name? | `xbl_a`/`xbl_b` and `abl_a`/`abl_b`; no standalone `uefi` label. Partition contents were not read, so the UEFI binary source remains unknown. |
 | What does fastboot report? | Product `Yandex_Phone`; `kernel: uefi`; `unlocked: yes`, `secure: yes`; A/B slots with B active; both boot partitions are 64 MiB. The kernel variable alone does not prove a custom UEFI or UniXNU boot path. |
 | Does the `kernel: uefi` variable mean UniXNU can boot now? | No. An Amber Mu-Silicium firmware volume, matching BootShim and boot-image inputs, board device tree and payload path remain unbuilt. |
 | Is the SDM660 reference directly reusable? | Unknown. The Android BSP shares an `sdm660` label, but Amber's device sources identify Snapdragon 630. Hardware compatibility has not been established. |
@@ -139,9 +151,9 @@ yet been booted through `fastboot boot` on this device.
 
 ## Next investigation
 
-1. Identify whether independent SDM630 UniXNU or Amber UEFI work exists; if no
-   reusable SoC profile is available, define the scope of a new shared SoC
-   repository. Compare each candidate controller against Clover individually.
+1. Compare the shared SDM660 EDK2 source with Amber's SDM630 DTS and vendor
+   interfaces to identify reusable code; if no compatible SoC profile exists,
+   define the scope of a new SDM630 shared layer.
 2. Locate an authorized Amber stock firmware package or other public source for
    the boot-image header settings, firmware-volume placement and Mu-Silicium
    inputs; derive the memory map and partition geometry from matching sources.

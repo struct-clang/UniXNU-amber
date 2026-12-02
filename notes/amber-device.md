@@ -22,6 +22,7 @@ bootloader settings or partitions were changed.
 | Touch input device | `himax-touchscreen`; ABS_MT X 0–1080, Y 0–2160, 10 slots |
 | Touch I²C binding | `/sys/bus/i2c/devices/4-0048`, driver `himax_tp` |
 | Partition layout | A/B boot, system, and vendor entries are present in by-name listing |
+| Boot firmware partition labels | `xbl_a`, `xbl_b`, `abl_a`, `abl_b`; no standalone `uefi` label |
 | AVB state | `orange` |
 | Fastboot product | `Yandex_Phone` |
 | Fastboot kernel interface | `uefi` |
@@ -40,6 +41,10 @@ names and capabilities. `getevent -lp` lists metadata only; no touch events
 were collected. `readlink /sys/bus/i2c/devices/4-0048/driver` returned
 `../../../../../bus/i2c/drivers/himax_tp`. The normal shell was denied access to
 `/proc/device-tree/compatible`, so it was left unread.
+
+The read-only command `ls -1 /dev/block/by-name` showed the bootloader labels
+listed above; partition contents were not read. The absence of a `uefi` label
+does not identify which partition contains the UEFI firmware volume or drivers.
 
 Fastboot returned `kernel: uefi`; this is a bootloader variable observation,
 not proof that an external UEFI image or UniXNU can boot. Its `is-userspace`
@@ -94,6 +99,9 @@ entry or Amber-specific boot result has been found.
 - What boot chain and verified boot constraints apply to this handset? Fastboot
   reports `unlocked: yes` and `secure: yes`; this alone does not establish all
   boot-chain behavior.
+- Which boot firmware partition contains the UEFI data needed for a Mu-Silicium
+  build? The partition names are visible, but their contents have not been
+  read.
 - Can an Amber-specific image be temporarily booted without changing persistent
   partitions? No Amber image exists yet, and temporary boot has not been tried.
 - Is any existing UniXNU kernel or userspace build compatible with Amber? This

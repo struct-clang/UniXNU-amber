@@ -142,6 +142,7 @@ yet been booted through `fastboot boot` on this device.
 | What does the live phone report for its SoC? | `soc_id=318`, `machine=SDM630`; the CPU hardware string also says SDM630. |
 | What panel/touch source is selected for Amber Android? | Yandex DTS selects HX83112A Truly with Himax I²C input; the live unit's exact panel and Himax variant remain unconfirmed. |
 | Which bootloader partitions are exposed by name? | `xbl_a`/`xbl_b` and `abl_a`/`abl_b`; no standalone `uefi` label. Partition contents were not read, so the UEFI binary source remains unknown. |
+| Can ADB read those partitions as root? | No. `adb root` is disabled by a system setting; the normal shell is UID 2000. No setting or partition was changed. |
 | What does fastboot report? | Product `Yandex_Phone`; `kernel: uefi`; `unlocked: yes`, `secure: yes`; A/B slots with B active; both boot partitions are 64 MiB. The kernel variable alone does not prove a custom UEFI or UniXNU boot path. |
 | Does the `kernel: uefi` variable mean UniXNU can boot now? | No. An Amber Mu-Silicium firmware volume, matching BootShim and boot-image inputs, board device tree and payload path remain unbuilt. |
 | Is the SDM660 reference directly reusable? | Unknown. The Android BSP shares an `sdm660` label, but Amber's device sources identify Snapdragon 630. Hardware compatibility has not been established. |
@@ -154,9 +155,9 @@ yet been booted through `fastboot boot` on this device.
 1. Compare the shared SDM660 EDK2 source with Amber's SDM630 DTS and vendor
    interfaces to identify reusable code; if no compatible SoC profile exists,
    define the scope of a new SDM630 shared layer.
-2. Locate an authorized Amber stock firmware package or other public source for
-   the boot-image header settings, firmware-volume placement and Mu-Silicium
-   inputs; derive the memory map and partition geometry from matching sources.
+2. Obtain the Amber UEFI inputs from an authorized stock firmware package or
+   temporarily enabled ADB root, limited to read-only commands; then source
+   the boot-image header, firmware-volume placement, memory map and geometry.
 3. Use a live ADB/device-tree capture only when the phone is available, and
    keep raw vendor data out of Git and the tracker.
 4. Create an Amber board configuration only after the SoC source and boot-chain

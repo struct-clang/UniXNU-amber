@@ -30,6 +30,7 @@ bootloader settings or partitions were changed.
 | Active slot | `b` of 2 |
 | Boot partition size | `boot_a` and `boot_b`: 64 MiB each |
 | Bootloader version | `8710-01` |
+| ADB root access | `adb root` was denied by a system setting; the ADB shell remains UID 2000 (`shell`) |
 
 ## Read-only probe provenance
 
@@ -52,6 +53,11 @@ variable was unsupported. The `secure: yes` value is recorded literally; its
 precise security semantics are not inferred here. The device was returned to
 Android with `fastboot reboot`, and ADB confirmed it online afterward. No
 unlock, image-boot, erase, or flash command was issued.
+
+The build reports `ro.build.type=userdebug` and `ro.debuggable=1`, but `adb root`
+returned `ADB Root access is disabled by system setting`. A normal `adb shell
+id` afterward reported `uid=2000(shell)`. No setting was changed, and no
+bootloader partition contents were read.
 
 The Android `sdm660` platform property and the CPU's `SDM630` hardware string
 are both retained as observations. The live sysfs identity (`soc_id=318`,
@@ -101,7 +107,7 @@ entry or Amber-specific boot result has been found.
   boot-chain behavior.
 - Which boot firmware partition contains the UEFI data needed for a Mu-Silicium
   build? The partition names are visible, but their contents have not been
-  read.
+  read; ADB root is disabled on this build.
 - Can an Amber-specific image be temporarily booted without changing persistent
   partitions? No Amber image exists yet, and temporary boot has not been tried.
 - Is any existing UniXNU kernel or userspace build compatible with Amber? This

@@ -29,7 +29,8 @@ number or account data is recorded here.
 
 1. Locate a matching UniXNU SDM630 shared layer or define what a new one needs;
    keep SDM660 reuse limited to individually checked interfaces.
-2. Source Amber's own firmware, boot-image, memory-map, and storage inputs.
+2. Obtain Amber's own boot-firmware inputs from an authorized package or
+   read-only device access, then source boot-image, memory-map, and storage data.
 3. Add an Amber board description and bring-up notes with citations for every
    hardware-specific value.
 4. Validate each stage with logs from the actual handset before marking it

@@ -30,10 +30,10 @@ number or account data is recorded here.
 
 ## Next work
 
-1. Move the CPU-start prototype into a pinned SDM630 XNU layer and replace the
-   BCM2837 build carrier with an Amber machine configuration; then define and
-   source the `ArmCpu` platform hook with sleep disabled until wake behavior
-   is implemented.
+1. Add end-to-end SDM630 machine selection to the pinned UniXNU XNU build
+   path, then move the CPU-start prototype into a pinned SDM630 SoC layer.
+   Define the sourced `ArmCpu` platform hook and keep sleep disabled until its
+   wake path is implemented.
 2. Determine which pre-kernel stage changes the stored splash reservation and
    capture the UEFI memory map/HOB before OS handoff; the live Android map only
    establishes that the gap is System RAM after handoff.

@@ -429,7 +429,7 @@ separate HOB-list dump remains unimplemented.
 | Exact active Android DTB/DTBO source | Active `boot_b` exactly matches the matching OTA image. Its embedded Amber FDT is confirmed; the live FDT changes only the splash `reg` size. `dtb_idx`/`dtbo_idx` remain empty. | Identify the UEFI/ABL fixup or overlay that changes that property; compare against the pre-handoff FDT if accessible. |
 | Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff; earlier ownership remains open. | Capture the runtime UEFI memory map/HOB before OS handoff; do not treat post-handoff classification as pre-handoff evidence. |
 | Runtime UEFI memory map/HOB | Not exposed by Android (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). The opt-in DarwinBoot map probe now applies to pinned UniXNU and host-builds against pinned Mu_Basecore; it has not run in firmware. | When the phone is available, launch the probe through a supported non-persistent path, record serial/console output, and keep the firmware in control. Add a separate HOB-list dump if the platform exposes the HOB pointer. |
-| XNU CPU startup | Amber's eight MPIDRs fit XNU's Affinity0/Affinity1 lookup. A first patch draft now links an eight-slot native kernel on the host. | Move [`drafts/amber-smp.patch`](../drafts/amber-smp.patch) into a pinned SDM630 layer, replace the inherited BCM2837 target, then verify PSCI CPU_ON and each CPU entry on Amber. |
+| XNU CPU startup | The eight MPIDRs fit XNU's Affinity0/Affinity1 lookup. The first eight-slot prototype links on the host, but only under the BCM2837 carrier. | Add SDM630 machine selection to the pinned UniXNU build pipeline, then place the CPU topology and reset-vector changes in a pinned SDM630 SoC series; provide the real platform hook before device CPU_ON tests. |
 | Exact running kernel source revision | Binary identity is now verified against the matching OTA: 4.4.206, `-Amber@aosp+`, 2020-07-23 build time, and Amber/SDM630 config. Closest public board-specific source remains Yandex `lineage-17.1` commit `612b7ce2` (4.4.205, `-lineageos`); exact source commit is still unknown. | Locate a verifiable source archive or build manifest for this exact package; until then treat the public branch as the closest reference, not its exact source. |
 | SDM630 shared SoC layer | Not found. Checked EDK2 source has SDM660 but no SDM630 package; only individually matching GIC, timer, and SDHCI facts support limited reuse. | Define a new SDM630 layer from pinned primary sources, or establish a compatible upstream package before selecting reusable code. |
 | Amber board configuration and image | Not started; UEFI FD runtime address/size, full memory ownership, and boot-image settings are not verified. | Fill sourced fields only after resolving the map and active boot inputs; then host-build and inspect the image before any device boot experiment. |
@@ -509,6 +509,21 @@ the OS boot progress patch, and link the platform hook without a null shim.
 Then verify PSCI `CPU_ON`, GIC redistributors and per-core entry on the phone.
 This is the first Amber-specific kernel code prototype; the complete Amber
 platform layer remains unimplemented.
+
+The host build record shows XNU assembly receives
+`ARM64_BOARD_CONFIG_BCM2837` from `MACHINE_CONFIGS`; the generated
+`BCM2837.h` then defines the carrier macro used by `start.s`. In the pinned
+UniXNU checkout, `scripts/build-xnu-4k-baseline.sh` hardcodes that machine for
+header and kernel builds, object-directory names, and output filenames.
+`scripts/unixnu/kernel.py` also checks the BCM2837 compile-record path, and the
+iPadOS 17 profile names a BCM2837 native kernel path. A compiler flag cannot
+substitute for this selection because the build system does not propagate the
+previous ad-hoc macro to assembly. The next host milestone is to make the
+machine config a selected build input end-to-end, add an SDM630 XNU machine
+configuration with only sourced CPU/architecture facts, and rebuild the same
+prototype under that target. The build selection belongs in the pinned UniXNU
+build integration; SoC topology, DTSI, and hardware operations belong in the
+new pinned SDM630 shared layer. Neither integration is present yet.
 
 ## Minimal Amber ADT-input prototype
 

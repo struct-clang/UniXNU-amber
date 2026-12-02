@@ -10,6 +10,7 @@ They are not an Amber configuration and have not been validated on Amber.
 | Area | Status | Evidence |
 | --- | --- | --- |
 | Device identification | Documented | [`notes/amber-device.md`](notes/amber-device.md) |
+| SoC support fit | Under investigation | [`notes/porting-feasibility.md`](notes/porting-feasibility.md) |
 | Amber board description and build | Not started | No Amber board configuration or build exists in this repository yet. |
 | Boot on Amber | Not tested | No bootloader or device partitions have been changed. |
 | iOS user interface on Amber | Not tested | No iOS image has been built or booted on this phone. |
@@ -17,15 +18,16 @@ They are not an Amber configuration and have not been validated on Amber.
 
 ## Device
 
-The connected handset identifies as YNDX-000SB, codename Amber. The Android
-properties report the SDM660 platform family while the CPU identifies itself
-as Qualcomm SDM630. See the device note for observations, sources, and open
-hardware questions. No phone serial number or account data is recorded here.
+The connected handset identifies as YNDX-000SB, codename Amber. Android reports
+the `sdm660` software platform name, while the LineageOS device tree identifies
+the handset's SoC as Snapdragon 630 (`sm630`). See the device and feasibility
+notes for sources, observations, and open hardware questions. No phone serial
+number or account data is recorded here.
 
 ## Next work
 
-1. Compare the public Amber device tree and read-only device inventory to
-   identify board-specific hardware and boot constraints.
+1. Compare Amber's SoC and board data against the SDM660 shared layer and
+   identify which interfaces can be reused safely.
 2. Select a porting base only after checking its architecture, memory, storage,
    and boot assumptions against Amber.
 3. Add an Amber board description and bring-up notes with citations for every

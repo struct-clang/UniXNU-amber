@@ -18,23 +18,30 @@ flashed, or written to during inspection.
 | AVB state | `orange` |
 | Bootloader lock | Unknown; inspected properties did not establish the lock state |
 
-The reported `sdm660` platform and `SDM630` CPU string are both retained as
-observations; they have not been reconciled into a board-level SoC identity.
+The Android `sdm660` platform property and the CPU's `SDM630` hardware string
+are both retained as observations. The LineageOS Amber README identifies the
+handset as Qualcomm Snapdragon 630 (`sm630`), while its `BoardConfig.mk` sets
+`TARGET_BOARD_PLATFORM := sdm660` and uses a `kernel/yandex/sdm660` source
+directory. This supports the interpretation that `sdm660` is the Android BSP
+platform label; it does not change the device tree's Snapdragon 630 identity.
 The AVB color alone does not establish whether the bootloader is unlocked.
 
 ## Public hardware references
 
 The public [LineageOS Amber device tree](https://github.com/LineageOS/android_device_yandex_Amber)
 and [LineageOS device page](https://wiki.lineageos.org/devices/Amber/install/)
-are useful sources for the device's Android support. Public tree data describes
-the Qualcomm platform family and references the `qcwcn` Wi-Fi and `cherokee`
-Bluetooth stacks. Those labels do not identify the exact radio parts.
+are useful sources for the device's Android support. Its device README lists a
+Snapdragon 630, 8 × Cortex-A53, Adreno 508, 4 GB LPDDR4, 64 GB eMMC, a 5.65-inch
+1080 × 2160 display, and WCD9340 audio codec. The `BoardConfig.mk` uses the
+`sdm660` Android platform target and kernel source path. These project sources
+are useful leads, but exact board revisions still need confirmation before
+using them as implementation constants. Public tree data references `qcwcn`
+Wi-Fi and `cherokee` Bluetooth stacks; those labels do not identify exact radio
+parts.
 
-Published device specifications list a Snapdragon 630, 4 GB LPDDR4, 64 GB eMMC,
-Adreno 508, a 5.65-inch 1080 × 2160 IPS display, and a Qualcomm WCD9340 audio
-codec. These are secondary specifications and need confirmation against
-Amber-specific primary sources before being used as implementation constants.
-The exact display panel and Wi-Fi combo chip remain unknown.
+The exact display panel and Wi-Fi combo chip remain unknown. A later
+`adb devices -l` check found no device attached, so no additional live device
+tree data was collected in this session.
 
 ## Porting references
 

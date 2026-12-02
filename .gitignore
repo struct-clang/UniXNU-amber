@@ -43,4 +43,7 @@ __pycache__/
 *.pem
 *.key
 .env
+.env.*
+cli.mjs
+TRACKER_QUEUE.md
 local.toml

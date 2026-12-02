@@ -81,13 +81,11 @@ and `ro.system` fingerprints match the Android 9 Yandex fingerprint above.
 `ro.boot.dtbo_idx` properties are empty, which does not rule out a bootloader
 FDT edit or another overlay-selection path.
 
-The by-name `boot_b` entry is a symlink to `/dev/block/mmcblk0p13`. The normal
-ADB shell could list that link but could not read even its first 4096-byte
-header (`dd`: `Permission denied`); no partition bytes were received. The same
-shell could not read the kernel log (`dmesg: klogctl: Permission denied`). A
-fresh `adb root` attempt returned `ADB Root access is disabled by system
-setting`; no setting or privilege state was changed. Thus the active `boot_b`
-image hash could not be verified directly from this shell.
+The by-name `boot_b` entry is a symlink to `/dev/block/mmcblk0p13`. On the
+initial unprivileged pass, the shell could not read its first 4096 bytes or the
+kernel log. In a later session the user enabled ADB root access for read-only
+inspection; the active partition and live FDT were then read without writing
+to the phone.
 
 The public SourceForge listing contains
 [`lineage-Optimized-LineageOS-17.1-20200724-Version.zip`](https://sourceforge.net/projects/amber-unofficial/files/10/),
@@ -105,20 +103,52 @@ the live `uname -r` and `uname -v`. Its embedded kernel configuration sets
 `CONFIG_LOCALVERSION="-Amber@aosp"`. Of 79 valid FDT blobs in that kernel
 image, one has model `Qualcomm Technologies, Inc. SDM 630 PM660 + PM660L MTP`
 and compatibles `qcom,sdm630-mtp`, `qcom,sdm630`, and `qcom,mtp`, matching
-the live device-tree identity. This is strong evidence that the OTA boot
-image belongs to the running build. However, the active `boot_b` partition
-could not be read, so its exact bytes and selected DTB are not proven.
+the live device-tree identity.
 
-Rooted debugging was temporarily enabled for read-only access to the live
-device-tree memory properties. Root `#address-cells` and `#size-cells` both
-reported `00 00 00 02`. The raw `memory/reg` bytes were
+With ADB root enabled, the complete 64 MiB `boot_b` partition was read. Its
+SHA-256 is
+`f7dc2fd64334148603d524e538cc8c8eab8ef163afa775e6ec5177468a758d6e`. The
+first 48,934,912 bytes compare byte-for-byte equal to the reconstructed OTA
+boot image and have the manifest-verified SHA-256 above; the remaining
+18,173,952 bytes are all zero. This confirms that the matching 2020 OTA boot
+image is installed in the active slot, including its single matching Amber
+FDT candidate.
+
+The full live `/sys/firmware/fdt` was then read and compared with that embedded
+candidate. The model and compatible tuple match. Comparing the complete
+`/reserved-memory` sections shows exactly one difference: the live
+`splash_region@9d400000/reg` size is `0x02300000` instead of the stored DTB's
+`0x023ff000`; all other reserved-memory `reg` properties match. The live
+`/proc/iomem` reports `0x94b00000–0xafffffff` as System RAM, which includes the
+`0x9f700000–0x9f7fefff` interval between splash and DFPS. The kernel log
+confirms a 35 MiB splash reservation and a 4 KiB DFPS node. It also shows
+Linux allocating an 8 MiB Venus CMA region at `0x9f800000` after handoff.
+Thus Android's final memory map treats the 0x000ff000 interval as
+Linux-managed System RAM; this does not establish its ownership before the
+UEFI-to-ABL/kernel handoff or make it a safe UniXNU allocation.
+
+The closest public kernel branch implements `/sys/firmware/fdt` as a read of
+`initial_boot_params` and CRC-checks the blob before exposing it
+([`drivers/of/fdt.c` at the public branch tip](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/612b7ce2c1039b9a099a417e33fa6a4e6ac44dca/drivers/of/fdt.c#L1195-L1219)).
+That supports a pre-kernel bootloader/ABL FDT fixup as the leading explanation
+for the splash change. Since that source is 4.4.205 and the installed kernel
+is 4.4.206, the specific fixup stage remains unproven.
+
+After the reads, `adb unroot` restarted ADB as non-root; `adb shell id`
+confirmed UID 2000 (`shell`). No device partition or setting was changed by
+the diagnostic session.
+
+Rooted debugging was enabled for read-only access to the live device-tree
+memory properties, then used for the boot partition and FDT reads above. Root
+`#address-cells` and `#size-cells` both reported `00 00 00 02`. The raw `memory/reg` bytes were
 `00 00 00 00 80 00 00 00 00 00 00 00 80 00 00 00 00 00 00 01 00 00 00 00 00 00 00 00 7e 4c 00 00`,
 decoding to banks `0x80000000/0x80000000` and `0x100000000/0x7e4c0000`
 (base/size). `reserved-memory/splash_region@9d400000/reg` returned
 `00 00 00 00 9d 40 00 00 00 00 00 00 02 30 00 00`, decoding to
 `0x9d400000/0x02300000`. The live compatible tuple identifies the SDM630 MTP
-tree family, but does not identify its exact source revision. Rooted debugging
-was turned off afterward; ADB is back to UID 2000 (`shell`). Linux exposes
+tree family, but does not identify its exact source revision. After collection,
+`adb unroot` restarted adbd as UID 2000 (`shell`); this changed the ADB daemon
+mode, not the phone's root-debugging setting. Linux exposes
 `/sys/firmware/fdt` on this build but no `/sys/firmware/efi` memory-map
 directory, so the runtime UEFI memory map/HOB remains unavailable.
 
@@ -192,15 +222,21 @@ manually booted.
 XBL's embedded platform configuration strings include these candidate memory
 entries:
 
-| Label | Base | Length | XBL entry type |
+| Label | Base | Length | XBL map entry |
 | --- | ---: | ---: | --- |
-| Kernel | `0x80000000` | `0x05800000` | `Reserv` |
-| DXE Heap | `0x94000000` | `0x09400000` | `Conv` |
-| Display Reserved | `0x9d400000` | `0x02400000` | `LdData` |
-| FV Region | `0x9f800000` | `0x00200000` | `BsData` |
-| ABOOT FV | `0x9fa00000` | `0x00200000` | `Reserv` |
-| UEFI FD | `0x9fc00000` | `0x00300000` | `BsData` |
-| UEFI Stack | `0x9ff90000` | `0x00040000` | `BsData` |
+| Kernel | `0x80000000` | `0x05800000` | `AddMem`, `SYS_MEM`, `Reserv` |
+| DXE Heap | `0x94000000` | `0x09400000` | `AddMem`, `SYS_MEM`, `Conv` |
+| Display Reserved | `0x9d400000` | `0x02400000` | `AddMem`, `MEM_RES`, `LdData` |
+| FV Region | `0x9f800000` | `0x00200000` | `AddMem`, `SYS_MEM`, `BsData` |
+| ABOOT FV | `0x9fa00000` | `0x00200000` | `AddMem`, `SYS_MEM`, `Reserv` |
+| UEFI FD | `0x9fc00000` | `0x00300000` | `AddMem`, `SYS_MEM`, `BsData` |
+| UEFI Stack | `0x9ff90000` | `0x00040000` | `AddMem`, `SYS_MEM`, `BsData` |
+
+The strings are from XBL's embedded `[MemoryMap]` configuration. It labels the
+entire display range `MEM_RES` and emits it through `AddMem`; the neighboring
+FV, ABOOT FV, UEFI FD, and stack entries have separate system-memory and EFI
+memory-type labels. This is the XBL build's intended HOB input, not a capture
+of the live HOB or the UEFI `GetMemoryMap()` result.
 
 The supplied ABL ELF header has entry address `0x9fa00000`; its loadable
 program segment also begins at `0x9fa00000` and declares `0x22000` bytes of
@@ -214,12 +250,16 @@ HOB. The UEFI FD range is a candidate base/size for investigation, not an
 Amber board setting. Android reports 3,830,440 kB total memory and 163,840 kB
 CMA, but those totals do not independently confirm the listed physical ranges.
 
-The live device-tree banks place these candidate XBL regions inside physical
-RAM. However, the live splash reservation at `0x9d400000` is
-`0x02300000`, one MiB shorter than the XBL `Display Reserved` entry. This
-confirms the general address region but not the exact XBL reservation layout
-or the runtime UEFI HOB; retain the discrepancy and do not use the XBL strings
-as final board constants.
+The matching stored Android FDT fills XBL's 36 MiB display span with a
+`0x023ff000` splash node and a final 4 KiB DFPS page. The live FDT keeps the
+DFPS page but shortens splash to `0x02300000`, leaving `0x000ff000` between
+them. Android's `/proc/iomem` classifies that interval as System RAM after
+handoff. Together these readings show a post-XBL difference: the stock XBL
+configuration intends the full 36 MiB to be reserved, while the live Linux
+description exposes nearly 1 MiB less as reserved. A pre-kernel FDT/reservation
+fixup is the leading explanation; the exact stage and whether the live UEFI
+HOB followed the static XBL configuration remain unverified. Do not use the
+XBL strings as final UniXNU memory constants.
 
 The public Yandex `lineage-17.1` SDM630 base DTS defines `splash_region` at
 `0x9d400000` with size `0x023ff000`, followed by a 4 KiB `dfps_data_mem` at

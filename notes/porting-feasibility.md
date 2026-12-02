@@ -160,6 +160,7 @@ yet been booted through `fastboot boot` on this device.
 | What panel/touch source is selected for Amber Android? | Yandex DTS selects HX83112A Truly with Himax I²C input; the live unit's exact panel and Himax variant remain unconfirmed. |
 | Which bootloader partitions are exposed by name? | `xbl_a`/`xbl_b` and `abl_a`/`abl_b`; no standalone `uefi` label. The local package's XBL contains UEFI code, but the phone's slot contents were not read. |
 | Can ADB read those partitions as root? | No. `adb root` is disabled by a system setting; the normal shell is UID 2000. No setting or partition was changed. |
+| Can fastboot fetch the active XBL for comparison? | No. With slot `b` active, `fastboot fetch xbl_b` returned `Device does not support fetch command`; no partition data transferred. |
 | What does fastboot report? | Product `Yandex_Phone`; `kernel: uefi`; `unlocked: yes`, `secure: yes`; A/B slots with B active; both boot partitions are 64 MiB. The kernel variable alone does not prove a custom UEFI or UniXNU boot path. |
 | Does the `kernel: uefi` variable mean UniXNU can boot now? | No. An Amber Mu-Silicium firmware volume, matching BootShim and boot-image inputs, board device tree and payload path remain unbuilt. |
 | Is the SDM660 reference directly reusable? | Unknown. The Android BSP shares an `sdm660` label, but Amber's device sources identify Snapdragon 630. Hardware compatibility has not been established. |
@@ -173,9 +174,10 @@ yet been booted through `fastboot boot` on this device.
    interfaces to identify reusable code; if no compatible SoC profile exists,
    define the scope of a new SDM630 shared layer.
 2. Verify the candidate memory map in the local XBL strings against the
-   runtime firmware HOB or matching stock partition. Confirm the package
-   revision against the handset, and verify the stock boot-image header with
-   the UniXNU image builder before selecting board values.
+   runtime firmware HOB or matching stock partition. Fastboot fetch is
+   unsupported and ADB root is disabled, so use another authorized read-only
+   path if exact slot comparison is required. Verify the stock boot-image
+   header with UniXNU's image builder before selecting board values.
 3. Use a live ADB/device-tree capture only when the phone is available, and
    keep raw vendor data out of Git and the tracker.
 4. Create an Amber board configuration only after the SoC source and boot-chain

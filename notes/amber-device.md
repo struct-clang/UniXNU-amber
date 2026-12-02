@@ -49,6 +49,11 @@ identify the physical RAM base or its reserved ranges.
 The read-only command `ls -1 /dev/block/by-name` showed the bootloader labels
 listed above; partition contents were not read. The absence of a `uefi` label
 does not identify which partition contains the UEFI firmware volume or drivers.
+To compare the local package with the active slot, the phone was briefly
+rebooted to fastboot and `fastboot fetch xbl_b ...` was attempted after
+confirming slot `b`. Fastboot returned `Unable to get max-fetch-size. Device
+does not support fetch command.` No partition data transferred. The phone was
+returned to Android and ADB became available again.
 
 Fastboot returned `kernel: uefi`; this is a bootloader variable observation,
 not proof that an external UEFI image or UniXNU can boot. Its `is-userspace`

@@ -24,7 +24,10 @@ bootloader settings or partitions were changed.
 | Live eMMC boot controller | `qcom,sdhci-msm-v5`; host `0x0c0c4000/0x1000`, command queue `0x0c0c5000/0x1000`, SPIs 110 and 112, 8-bit bus |
 | Live display panel selector | Linux boot arguments select HX83112A Truly 1080p video configuration; the physical module remains unverified |
 | Live display splash reservation | `0x9d400000/0x02300000` (base/size) |
-| Android | Android 10, LineageOS 17.1-based build |
+| Android runtime | Release 10, SDK 29; display ID `Optimized-LineageOS-17.1-Version-`; build type `userdebug` |
+| Android fingerprint metadata | `Yandex/Amber/Amber:9/8710.2.A.0031.20190808/08081733:user/release-keys`; its Android 9 tag conflicts with runtime release 10 and is treated as base/build metadata, not the running OS version |
+| Android security patch property | `2020-07-05` |
+| Linux kernel | `4.4.206-Amber@aosp+`, AArch64; build date `2020-07-23` |
 | Physical display mode | 1080 × 2160 |
 | Runtime graphics | Qualcomm Adreno 508, OpenGL ES 3.2 |
 | Touch input device | `himax-touchscreen`; ABS_MT X 0–1080, Y 0–2160, 10 slots |
@@ -57,6 +60,15 @@ were kept in temporary host storage during read-only analysis, then deleted;
 neither is included in this repository or the tracker.
 `cat /proc/meminfo` reported the aggregate memory values above; these do not
 identify the physical RAM base or its reserved ranges.
+
+A later unprivileged ADB check read Android release `10`, SDK `29`, build type
+`userdebug`, display ID `Optimized-LineageOS-17.1-Version-`, security-patch
+property `2020-07-05`, and kernel release `4.4.206-Amber@aosp+` (AArch64,
+built 2020-07-23). The reported build fingerprint contains an Android 9 base
+tag (`Yandex/Amber/Amber:9/...`) while `ro.build.version.release` reports 10.
+Treat the fingerprint as inherited/base build metadata; it is not evidence
+that the currently running OS is Android 9. `adb shell id` reported UID 2000
+(`shell`), so this pass used no root access.
 
 Rooted debugging was temporarily enabled for read-only access to the live
 device-tree memory properties. Root `#address-cells` and `#size-cells` both

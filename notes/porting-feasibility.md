@@ -27,6 +27,19 @@ no Amber or SDM630 entry at the time of this review. The Clover source in
 ready Amber board port. Its board file, device tree, drivers, firmware choices,
 and results must not be copied as Amber facts.
 
+A separate check of the public
+[Project-Silicium Device-Binaries index](https://github.com/Project-Silicium/Device-Binaries)
+also found no `amber` directory. This is a bounded search of two public
+indexes, not proof that no independent Amber or SDM630 firmware work exists.
+It does mean this project currently has no identified Amber-specific firmware
+bundle or SDM630 UniXNU profile to pin.
+
+The current [Renegade Project supported-device list](https://renegade-project.tech/en/devices)
+also lists no SDM630 device. Its listed Qualcomm groups include older and newer
+Snapdragon families, but this list is not a complete record of every UEFI
+project or historical release. No ready SDM630 UEFI base has been identified
+in the sources checked so far.
+
 UniXNU's [SoC support guide](https://unixnu.com/porting/soc-support) says to
 compare SoC resources and platform operations, then either select a matching
 shared SoC repository or create one before finishing the device repository.
@@ -114,6 +127,7 @@ yet been booted through `fastboot boot` on this device.
 | Question | Finding |
 | --- | --- |
 | Is there an Amber-specific UniXNU port? | None found in the current UniXNU device registry. |
+| Is there a documented SDM630 UniXNU profile or Amber firmware bundle in the checked indexes? | No. The current UniXNU registry has no SDM630 entry, the Project-Silicium Device-Binaries index has no Amber directory, and the Renegade Project device list has no SDM630 device; independent work may exist elsewhere. |
 | What does the live phone report for its SoC? | `soc_id=318`, `machine=SDM630`; the CPU hardware string also says SDM630. |
 | What panel/touch source is selected for Amber Android? | Yandex DTS selects HX83112A Truly with Himax I²C input; the live unit's exact panel and Himax variant remain unconfirmed. |
 | What does fastboot report? | Product `Yandex_Phone`; `kernel: uefi`; `unlocked: yes`, `secure: yes`; A/B slots with B active; both boot partitions are 64 MiB. The kernel variable alone does not prove a custom UEFI or UniXNU boot path. |
@@ -125,11 +139,12 @@ yet been booted through `fastboot boot` on this device.
 
 ## Next investigation
 
-1. Locate a matching SDM630 UniXNU SoC profile or define the scope of a new
-   shared SoC repository; compare CPU topology, interrupts, timers, memory,
-   IOMMUs and controller revisions against the Clover SDM660 reference.
-2. Source the Amber boot-image header settings, firmware-volume placement,
-   memory map and partition geometry needed by BootShim and Mu-Silicium.
+1. Identify whether independent SDM630 UniXNU or Amber UEFI work exists; if no
+   reusable SoC profile is available, define the scope of a new shared SoC
+   repository. Compare each candidate controller against Clover individually.
+2. Locate an authorized Amber stock firmware package or other public source for
+   the boot-image header settings, firmware-volume placement and Mu-Silicium
+   inputs; derive the memory map and partition geometry from matching sources.
 3. Use a live ADB/device-tree capture only when the phone is available, and
    keep raw vendor data out of Git and the tracker.
 4. Create an Amber board configuration only after the SoC source and boot-chain

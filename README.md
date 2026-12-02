@@ -27,10 +27,9 @@ number or account data is recorded here.
 
 ## Next work
 
-1. Compare Amber's SoC and board data against the SDM660 shared layer and
-   identify which interfaces can be reused safely.
-2. Select a porting base only after checking its architecture, memory, storage,
-   and boot assumptions against Amber.
+1. Locate a matching UniXNU SDM630 shared layer or define what a new one needs;
+   keep SDM660 reuse limited to individually checked interfaces.
+2. Source Amber's own firmware, boot-image, memory-map, and storage inputs.
 3. Add an Amber board description and bring-up notes with citations for every
    hardware-specific value.
 4. Validate each stage with logs from the actual handset before marking it

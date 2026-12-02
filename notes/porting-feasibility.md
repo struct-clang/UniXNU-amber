@@ -429,7 +429,7 @@ separate HOB-list dump remains unimplemented.
 | Exact active Android DTB/DTBO source | Active `boot_b` exactly matches the matching OTA image. Its embedded Amber FDT is confirmed; the live FDT changes only the splash `reg` size. `dtb_idx`/`dtbo_idx` remain empty. | Identify the UEFI/ABL fixup or overlay that changes that property; compare against the pre-handoff FDT if accessible. |
 | Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff; earlier ownership remains open. | Capture the runtime UEFI memory map/HOB before OS handoff; do not treat post-handoff classification as pre-handoff evidence. |
 | Runtime UEFI memory map/HOB | Not exposed by Android (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). The opt-in DarwinBoot map probe applies to pinned UniXNU and host-builds against pinned Mu_Basecore; it has not run in firmware. | Determine whether a supported non-persistent launch path exists. Before using it, review the concrete launch and risks; then capture console output and add a separate HOB-list dump if the platform exposes the HOB pointer. |
-| XNU CPU startup | Experimental SDM630 machine target host-builds with eight CPU slots and an Affinity1 reset path. Android reports all eight CPUs online across two four-core Affinity1 groups; PSCI 1.0 uses SMC, and Linux brings up all eight. UEFI handoff state and XNU startup are unverified. | Add machine selection through the pinned UniXNU build pipeline; resolve XNU's topology model without enabling Apple-only `HAS_CLUSTER` paths; source or implement Cortex-A53 SMPEN before cache enable; add PSCI/GIC platform hooks before any XNU CPU_ON test. |
+| XNU CPU startup | Experimental SDM630 machine target host-builds with eight CPU slots and an Affinity1 reset path. Android reports all eight CPUs online across two four-core Affinity1 groups; PSCI 1.0 uses SMC, and Linux brings up all eight. UEFI handoff state, CPUECTLR_EL1.SMPEN state, EL1 write permission, and XNU startup are unverified. | Add machine selection through the pinned UniXNU build pipeline; resolve XNU's topology model without enabling Apple-only `HAS_CLUSTER` paths; confirm EL3 SMPEN setup or the EL1 access grant and safe per-core write; add PSCI/GIC platform hooks before any XNU CPU_ON test. |
 | Exact running kernel source revision | Binary identity is now verified against the matching OTA: 4.4.206, `-Amber@aosp+`, 2020-07-23 build time, and Amber/SDM630 config. Closest public board-specific source remains Yandex `lineage-17.1` commit `612b7ce2` (4.4.205, `-lineageos`); exact source commit is still unknown. | Locate a verifiable source archive or build manifest for this exact package; until then treat the public branch as the closest reference, not its exact source. |
 | SDM630 shared SoC layer | Not found. Checked EDK2 source has SDM660 but no SDM630 package; only individually matching GIC, timer, and SDHCI facts support limited reuse. | Define a new SDM630 layer from pinned primary sources, or establish a compatible upstream package before selecting reusable code. |
 | Amber board configuration and image | Not started; UEFI FD runtime address/size, full memory ownership, and boot-image settings are not verified. | Fill sourced fields only after resolving the map and active boot inputs; then host-build and inspect the image before any device boot experiment. |
@@ -519,16 +519,19 @@ The scratch XNU machine config therefore sizes `CORE_NCTRS` to seven, but this
 candidate build disables `CONFIG_CPU_COUNTERS`; no XNU PMU access is validated
 or enabled.
 
-The same TRM says `CPUECTLR_EL1.SMPEN` must be set before enabling the data
-cache for coherent access between cores. Android's successful eight-core
-operation shows some stage establishes coherency, but does not identify
-whether that is Qualcomm firmware, Linux, or both. The pinned XNU source and
-closest public Yandex Linux source do not contain a matching SMPEN setup
-reference in the inspected startup paths. The actual register state at UEFI
-handoff is unknown; before XNU turns on data cache on each core, the port must
-source and implement that initialization or prove it is already set per core.
-These observations improve the startup requirements, but are not proof that
-PSCI `CPU_ON`, GIC redistributors, or XNU start-up work on Amber.
+The same TRM says `CPUECTLR_EL1.SMPEN` resets to zero and must be set before
+enabling the data cache for coherent access between cores. It also says
+Non-secure EL1 can write CPUECTLR_EL1 only when the ACTLR_EL2 permission bit
+and ACTLR_EL3[1] allow it; the latter is controlled by EL3 firmware. Android's
+successful eight-core operation shows some stage establishes coherency, but
+does not identify whether that is Qualcomm firmware, Linux, or both. The
+pinned XNU source and closest public Yandex Linux source do not contain a
+matching SMPEN setup reference in the inspected startup paths. The actual
+register state and EL1 write permission at UEFI handoff are unknown. Therefore
+the port must establish that EL3 sets SMPEN on every core before cache enable,
+or establish both the access permissions and a safe per-core XNU write. These
+observations improve the startup requirements, but are not proof that PSCI
+`CPU_ON`, GIC redistributors, or XNU start-up work on Amber.
 
 The closest public board-specific [Yandex Linux source](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/tree/612b7ce2c1039b9a099a417e33fa6a4e6ac44dca)
 uses generic `__cpu_setup` for primary and secondary processors. At that

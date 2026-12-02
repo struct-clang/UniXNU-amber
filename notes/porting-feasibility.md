@@ -63,14 +63,15 @@ Amber.
 The public Yandex SDM630 DTS and preserved Clover SDM660 DTS share two important
 core resource values:
 
-| Resource | Amber-side Android DTS | Clover SDM660 reference | Readout |
+| Resource | Amber live device tree | Clover SDM660 reference | Readout |
 | --- | --- | --- | --- |
-| GICv3 | Distributor `0x17a00000`, redistributor `0x17b00000` | Same bases and compatible | Strong candidate for shared interrupt-controller handling. |
-| ARM architectural timer | `19.2 MHz` | `19.2 MHz` | Same timebase value in both DTS sources. |
+| GICv3 | Distributor `0x17a00000/0x10000`, redistributor `0x17b00000/0x100000`, stride `0x20000` | Same bases and compatible | Strong candidate for shared interrupt-controller handling. |
+| ARM architectural timer | `19.2 MHz` | `19.2 MHz` | Same timebase value in the Amber live FDT and Clover DTS reference. |
 | SoC identity | SDM630, msm-id 318 | SDM660, msm-id 317 | Different SoC identifiers; keep the profiles distinct. |
 | CPU layout | Eight Cortex-A53 cores on Amber | SDM660 reference has a different big/little core configuration | Do not reuse the CPU map or performance assumptions. |
 
-Sources: [Yandex SDM630 DTS](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/sdm630.dtsi),
+Amber GIC and timer values above come from the live FDT, whose SHA-256 is recorded in the
+[device inspection note](./amber-device.md). Sources: [Yandex SDM630 DTS](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/sdm630.dtsi),
 [Clover SDM660 DTS reference](../references/clover/notes/sources/sdm660/sdm660.dtsi),
 and [UniXNU-Lavender's pinned board facts](https://github.com/Chromitsune/UniXNU-Lavender).
 

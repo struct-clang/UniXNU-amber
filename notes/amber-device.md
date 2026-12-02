@@ -19,6 +19,8 @@ bootloader settings or partitions were changed.
 | CPU cores | 8 × Cortex-A53, ARMv8-A |
 | Android-visible memory | `/proc/meminfo`: `MemTotal=3830440 kB`, `CmaTotal=163840 kB` |
 | Live device-tree memory banks | `0x80000000/0x80000000` and `0x100000000/0x7e4c0000` (base/size) |
+| Live device-tree GICv3 registers | Distributor `0x17a00000/0x10000`; redistributor `0x17b00000/0x100000`; stride `0x20000` |
+| Live ARM architectural timer | `19.2 MHz` (`0x124f800`) |
 | Live display splash reservation | `0x9d400000/0x02300000` (base/size) |
 | Android | Android 10, LineageOS 17.1-based build |
 | Physical display mode | 1080 × 2160 |

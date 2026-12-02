@@ -87,6 +87,28 @@ normal ADB shell could not read `/proc/device-tree/compatible`. Treat these
 GPIO and panel values as source-backed candidates for review, not yet as Amber
 UniXNU board settings.
 
+## Boot-chain implications
+
+Fastboot on the live handset reports `kernel: uefi`. This confirms that the
+bootloader exposes that variable; it does not establish the Android boot-image
+header requirements, the physical firmware-volume address and size, support
+for `fastboot boot`, or compatibility with a custom UEFI image.
+
+UniXNU's documented device flow still builds a device-specific Mu-Silicium
+firmware volume and packages it with BootShim, a firmware device tree and a
+payload ramdisk in an Android boot image. That flow needs verified board
+values for the firmware base and size, boot-image header settings and memory
+reservations, as well as firmware services for display, input and payload
+storage. The current Amber evidence provides none of those build inputs yet.
+See the official [UEFI firmware integration guide](https://unixnu.com/porting/uefi-firmware)
+and [bring-up stages](https://unixnu.com/porting/bring-up).
+
+The bootloader variable is encouraging because it suggests a UEFI-based
+interface in the stock boot chain, but it does not remove the need for an
+Amber-specific firmware port. The correct next milestone is a host-built Amber
+boot image with sourced inputs, followed by a temporary boot test. Nothing has
+yet been booted through `fastboot boot` on this device.
+
 ## Current conclusion
 
 | Question | Finding |
@@ -95,6 +117,7 @@ UniXNU board settings.
 | What does the live phone report for its SoC? | `soc_id=318`, `machine=SDM630`; the CPU hardware string also says SDM630. |
 | What panel/touch source is selected for Amber Android? | Yandex DTS selects HX83112A Truly with Himax I²C input; the live unit's exact panel and Himax variant remain unconfirmed. |
 | What does fastboot report? | Product `Yandex_Phone`; `kernel: uefi`; `unlocked: yes`, `secure: yes`; A/B slots with B active; both boot partitions are 64 MiB. The kernel variable alone does not prove a custom UEFI or UniXNU boot path. |
+| Does the `kernel: uefi` variable mean UniXNU can boot now? | No. An Amber Mu-Silicium firmware volume, matching BootShim and boot-image inputs, board device tree and payload path remain unbuilt. |
 | Is the SDM660 reference directly reusable? | Unknown. The Android BSP shares an `sdm660` label, but Amber's device sources identify Snapdragon 630. Hardware compatibility has not been established. |
 | Is an Amber `board.toml` ready to write? | No. The matching shared SoC source and board-level inputs have not been verified. |
 | Has UniXNU booted on Amber? | No. No Amber image exists yet, and `fastboot boot` has not been tried. |
@@ -102,15 +125,15 @@ UniXNU board settings.
 
 ## Next investigation
 
-1. Inspect the public Amber DTS and kernel source for the CPU topology,
-   interrupt controller, timers, memory map, IOMMUs, and peripheral controller
-   revisions.
-2. Compare those source-defined resources with the SDM660 UniXNU reference
-   layer, documenting each match and mismatch.
+1. Locate a matching SDM630 UniXNU SoC profile or define the scope of a new
+   shared SoC repository; compare CPU topology, interrupts, timers, memory,
+   IOMMUs and controller revisions against the Clover SDM660 reference.
+2. Source the Amber boot-image header settings, firmware-volume placement,
+   memory map and partition geometry needed by BootShim and Mu-Silicium.
 3. Use a live ADB/device-tree capture only when the phone is available, and
    keep raw vendor data out of Git and the tracker.
-4. Create an Amber board configuration only after the SoC source and board
-   inputs are sourced and reviewed.
+4. Create an Amber board configuration only after the SoC source and boot-chain
+   inputs are sourced and reviewed; build before attempting a temporary boot.
 
 UniXNU's [device repository guide](https://unixnu.com/porting/device-repository)
 requires a board configuration, device tree, source pins, and a complete

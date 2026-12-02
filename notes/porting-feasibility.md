@@ -122,23 +122,36 @@ firmware volume and packages it with BootShim, a firmware device tree and a
 payload ramdisk in an Android boot image. That flow needs verified board
 values for the runtime firmware base and size, boot-image header settings and
 memory reservations, as well as firmware services for display, input and
-payload storage. A locally supplied stock-firmware package provides an XBL
-ELF containing a checksum-valid UEFI firmware volume, so there is now a
-stock-firmware sample to inspect. Its file offset and size do not establish
-the runtime load address, and the package has not been matched to the connected
-phone's `xbl_a`/`xbl_b` contents. The same package's stock `boot.img` uses
-Android boot header version 1 and 4096-byte pages; this is a packaging clue,
-not confirmation of the handset's current image or the correct settings for a
-custom image. The sample does not provide an Amber-specific Mu-Silicium volume
-or prove which stock firmware services can be reused. XBL's embedded platform
-configuration strings list candidate regions including a 3 MiB `UEFI FD` at
-`0x9fc00000`, a 148 MiB DXE heap at `0x94000000`, and a kernel reservation at
-`0x80000000`. These are package-derived strings, not a live UEFI memory map or
-validated firmware HOB; do not use them as Amber board constants yet. Android
-reports 3,830,440 kB total memory and 163,840 kB CMA, but those aggregate
-figures do not verify physical ranges. The package contains `YandexPhone1`
-identity strings and an `8710` build path, broadly consistent with the phone's
-earlier fastboot version `8710-01`; exact slot identity is still unverified.
+payload storage. The supplied stock package contains an XBL ELF with a
+checksum-valid UEFI firmware volume. A read-only hash comparison confirms the
+active phone slot `xbl_b` is exactly the package's `xbl.img` plus zero padding
+to the partition size; inactive `xbl_a` was not checked. The package's stock
+`boot.img` uses Android boot header version 1 and 4096-byte pages. That is a
+packaging reference, not confirmation of the handset's current Android image
+or the required settings for a custom image. The package does not provide an
+Amber-specific Mu-Silicium volume or prove which stock firmware services can
+be reused.
+
+XBL's embedded configuration strings list candidate regions including a
+3 MiB `UEFI FD` at `0x9fc00000`, a 148 MiB DXE heap at `0x94000000`, a kernel
+reservation at `0x80000000` of length `0x05800000`, and a 36 MiB display
+reservation at `0x9d400000`. The live device tree reports RAM banks
+`0x80000000/0x80000000` and `0x100000000/0x7e4c0000` (base/size). Its WLAN
+guard/MSA regions occupy `0x85600000–0x857fffff`, and
+`removed_region0@85800000` follows exactly at the end of the XBL kernel range.
+The live modem, ADSP, pil-MBA and buffer reservations run consecutively from
+`0x8ac00000` to `0x94afffff`, where Linux System RAM resumes. These boundary
+matches support the XBL map's address region and explain several Linux RAM
+holes, but they do not capture the UEFI HOB.
+
+There is a remaining display-size difference: the live splash reservation is
+`0x9d400000/0x02300000`, one MiB shorter than XBL's
+`0x9d400000/0x02400000`; the separate `dfps_data_mem` uses only the last 4 KiB
+of that additional MiB. Android reports 3,830,440 kB total memory and
+163,840 kB CMA. Keep XBL values as candidates until the display discrepancy and
+runtime UEFI memory map are resolved; do not use them as final board constants.
+The package also contains `YandexPhone1` identity strings and an `8710` build
+path, broadly consistent with the phone's earlier fastboot version `8710-01`.
 See the official
 [UEFI firmware integration guide](https://unixnu.com/porting/uefi-firmware)
 and [bring-up stages](https://unixnu.com/porting/bring-up).
@@ -158,28 +171,27 @@ yet been booted through `fastboot boot` on this device.
 | Is there a nearby EDK2 source to compare? | Yes. edk2-porting/edk2-msm has SDM660 shared configuration plus Clover and Wayne board configs. It is comparison material only until SDM630 compatibility and Amber firmware inputs are verified. |
 | What does the live phone report for its SoC? | `soc_id=318`, `machine=SDM630`; the CPU hardware string also says SDM630. |
 | What panel/touch source is selected for Amber Android? | Yandex DTS selects HX83112A Truly with Himax I²C input; the live unit's exact panel and Himax variant remain unconfirmed. |
-| Which bootloader partitions are exposed by name? | `xbl_a`/`xbl_b` and `abl_a`/`abl_b`; no standalone `uefi` label. The local package's XBL contains UEFI code, but the phone's slot contents were not read. |
-| Can ADB read those partitions as root? | No. `adb root` is disabled by a system setting; the normal shell is UID 2000. No setting or partition was changed. |
+| Which bootloader partitions are exposed by name? | `xbl_a`/`xbl_b` and `abl_a`/`abl_b`; no standalone `uefi` label. Active `xbl_b` matches the package image plus zero padding; `xbl_a` was not checked. |
+| Can ADB read those partitions as root? | Rooted debugging was temporarily enabled for read-only XBL hashing and selected memory properties, then turned off. The normal shell is UID 2000. |
 | Can fastboot fetch the active XBL for comparison? | No. With slot `b` active, `fastboot fetch xbl_b` returned `Device does not support fetch command`; no partition data transferred. |
 | What does fastboot report? | Product `Yandex_Phone`; `kernel: uefi`; `unlocked: yes`, `secure: yes`; A/B slots with B active; both boot partitions are 64 MiB. The kernel variable alone does not prove a custom UEFI or UniXNU boot path. |
 | Does the `kernel: uefi` variable mean UniXNU can boot now? | No. An Amber Mu-Silicium firmware volume, matching BootShim and boot-image inputs, board device tree and payload path remain unbuilt. |
 | Is the SDM660 reference directly reusable? | Unknown. The Android BSP shares an `sdm660` label, but Amber's device sources identify Snapdragon 630. Hardware compatibility has not been established. |
 | Is an Amber `board.toml` ready to write? | No. The matching shared SoC source and board-level inputs have not been verified. |
 | Has UniXNU booted on Amber? | No. No Amber image exists yet, and `fastboot boot` has not been tried. |
-| Is the handset currently available over ADB? | Yes, for read-only queries after returning from bootloader. `/proc/device-tree/compatible` was denied to the normal shell user. |
+| Is the handset currently available over ADB? | Yes. `/proc/device-tree/compatible` remains unread; the normal shell was denied access before the temporary root session. |
 
 ## Next investigation
 
 1. Compare the shared SDM660 EDK2 source with Amber's SDM630 DTS and vendor
    interfaces to identify reusable code; if no compatible SoC profile exists,
    define the scope of a new SDM630 shared layer.
-2. Verify the candidate memory map in the local XBL strings against the
-   runtime firmware HOB or matching stock partition. Fastboot fetch is
-   unsupported and ADB root is disabled, so use another authorized read-only
-   path if exact slot comparison is required. Verify the stock boot-image
-   header with UniXNU's image builder before selecting board values.
-3. Use a live ADB/device-tree capture only when the phone is available, and
-   keep raw vendor data out of Git and the tracker.
+2. Resolve the one-MiB mismatch between the XBL display reservation and the
+   live device-tree splash reservation; obtain the runtime firmware HOB if
+   available. The active XBL is matched, but no live UEFI memory map was
+   captured. Verify the stock boot-image header with UniXNU's image builder
+   before selecting board values.
+3. Keep raw vendor firmware and device-tree files out of Git and the tracker.
 4. Create an Amber board configuration only after the SoC source and boot-chain
    inputs are sourced and reviewed; build before attempting a temporary boot.
 

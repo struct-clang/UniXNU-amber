@@ -17,6 +17,8 @@ bootloader settings or partitions were changed.
 | CPU hardware string | `Qualcomm Technologies, Inc SDM630` |
 | CPU cores | 8 × Cortex-A53, ARMv8-A |
 | Android-visible memory | `/proc/meminfo`: `MemTotal=3830440 kB`, `CmaTotal=163840 kB` |
+| Live device-tree memory banks | `0x80000000/0x80000000` and `0x100000000/0x7e4c0000` (base/size) |
+| Live display splash reservation | `0x9d400000/0x02300000` (base/size) |
 | Android | Android 10, LineageOS 17.1-based build |
 | Physical display mode | 1080 × 2160 |
 | Runtime graphics | Qualcomm Adreno 508, OpenGL ES 3.2 |
@@ -31,7 +33,7 @@ bootloader settings or partitions were changed.
 | Active slot | `b` of 2 |
 | Boot partition size | `boot_a` and `boot_b`: 64 MiB each |
 | Bootloader version | `8710-01` |
-| ADB root access | `adb root` was denied by a system setting; the ADB shell remains UID 2000 (`shell`) |
+| ADB root access | Temporarily enabled for read-only XBL and device-tree memory queries, then disabled; current ADB shell is UID 2000 (`shell`) |
 
 ## Read-only probe provenance
 
@@ -46,8 +48,44 @@ were collected. `readlink /sys/bus/i2c/devices/4-0048/driver` returned
 `cat /proc/meminfo` reported the aggregate memory values above; these do not
 identify the physical RAM base or its reserved ranges.
 
+Rooted debugging was temporarily enabled for read-only access to the live
+device-tree memory properties. Root `#address-cells` and `#size-cells` both
+reported `00 00 00 02`. The raw `memory/reg` bytes were
+`00 00 00 00 80 00 00 00 00 00 00 00 80 00 00 00 00 00 00 01 00 00 00 00 00 00 00 00 7e 4c 00 00`,
+decoding to banks `0x80000000/0x80000000` and `0x100000000/0x7e4c0000`
+(base/size). `reserved-memory/splash_region@9d400000/reg` returned
+`00 00 00 00 9d 40 00 00 00 00 00 00 02 30 00 00`, decoding to
+`0x9d400000/0x02300000`. No raw device-tree files were copied.
+
+Selected live `reserved-memory/*/reg` properties decoded as follows:
+
+| Node | Base | Size |
+| --- | ---: | ---: |
+| `wlan_msa_guard@85600000` | `0x85600000` | `0x00100000` |
+| `wlan_msa_mem@85700000` | `0x85700000` | `0x00100000` |
+| `removed_region0@85800000` | `0x85800000` | `0x03700000` |
+| `modem_fw_region@8ac00000` | `0x8ac00000` | `0x07e00000` |
+| `adsp_fw_region@92a00000` | `0x92a00000` | `0x01e00000` |
+| `pil_mba_region@94800000` | `0x94800000` | `0x00200000` |
+| `buffer_region@94a00000` | `0x94a00000` | `0x00100000` |
+| `splash_region@9d400000` | `0x9d400000` | `0x02300000` |
+| `dfps_data_mem@0x9f7ff000` | `0x9f7ff000` | `0x00001000` |
+| `ramoops_region@b0000000` | `0xb0000000` | `0x00400000` |
+
+`/proc/iomem` listed Linux System RAM windows at
+`0x80000000–0x855fffff`, `0x88f00000–0x8abfffff`,
+`0x94b00000–0xafffffff`, and `0xb0400000–0x17e4bffff`; it listed persistent
+RAM at `0xb0000000–0xb03fffff`. The `removed_region0` ends at `0x88f00000`,
+and the modem/ADSP/pil/buffer reservations end at `0x94b00000`, matching the
+next Linux System RAM boundaries. The XBL `Kernel` region ends at
+`0x85800000`, where `removed_region0` starts. The display reservation remains
+different: the live splash region is 1 MiB shorter than the XBL `Display
+Reserved` entry, and `dfps_data_mem` occupies only the last 4 KiB of that
+extra MiB. Treat all UEFI allocations as candidates until the runtime HOB is
+available.
+
 The read-only command `ls -1 /dev/block/by-name` showed the bootloader labels
-listed above; partition contents were not read. The absence of a `uefi` label
+listed above. The absence of a `uefi` label
 does not identify which partition contains the UEFI firmware volume or drivers.
 To compare the local package with the active slot, the phone was briefly
 rebooted to fastboot and `fastboot fetch xbl_b ...` was attempted after
@@ -62,10 +100,9 @@ precise security semantics are not inferred here. The device was returned to
 Android with `fastboot reboot`, and ADB confirmed it online afterward. No
 unlock, image-boot, erase, or flash command was issued.
 
-The build reports `ro.build.type=userdebug` and `ro.debuggable=1`, but `adb root`
-returned `ADB Root access is disabled by system setting`. A normal `adb shell
-id` afterward reported `uid=2000(shell)`. No setting was changed, and no
-bootloader partition contents were read.
+The build reports `ro.build.type=userdebug` and `ro.debuggable=1`. At the first
+probe, `adb root` returned `ADB Root access is disabled by system setting`, and
+`adb shell id` reported `uid=2000(shell)`.
 
 ## Local stock-firmware package inspection
 
@@ -82,10 +119,9 @@ the ABL volume starts at file offset `0x3000` and has length `0x22000`; the
 XBL volume starts at `0x7e6c0` and has length `0x1b5800`. XBL strings include
 UEFI-core startup messages and Qualcomm `Sdm660Pkg` build paths. This makes
 the package's XBL the first identified local source for the stock UEFI code.
-It does not prove that this archive matches every firmware revision or slot on
-the connected handset, nor does the file offset establish the runtime load
-address, available services, or a UniXNU-compatible Mu-Silicium firmware
-volume. No XBL/ABL image was flashed or booted.
+It does not establish the runtime load address, available services, or a
+UniXNU-compatible Mu-Silicium firmware volume. No XBL/ABL image was flashed or
+manually booted.
 
 XBL's embedded platform configuration strings include these candidate memory
 entries:
@@ -106,12 +142,33 @@ HOB. The UEFI FD range is a candidate base/size for investigation, not an
 Amber board setting. Android reports 3,830,440 kB total memory and 163,840 kB
 CMA, but those totals do not independently confirm the listed physical ranges.
 
+The live device-tree banks place these candidate XBL regions inside physical
+RAM. However, the live splash reservation at `0x9d400000` is
+`0x02300000`, one MiB shorter than the XBL `Display Reserved` entry. This
+confirms the general address region but not the exact XBL reservation layout
+or the runtime UEFI HOB; retain the discrepancy and do not use the XBL strings
+as final board constants.
+
 The ABL and XBL images contain `YandexPhone1` and `YANDEX LLC` identity strings,
 and XBL includes the build label `BOOT.XF.1.4-00270-S660LZB-2` under an `8710`
 official-build path. The connected phone's earlier fastboot query reported
 bootloader version `8710-01`, which is a broad family/version match. These
-strings were not cryptographically validated and do not prove that the local
-images are byte-for-byte identical to the handset's active firmware slots.
+strings were not cryptographically validated. The active-slot hash comparison
+below independently confirms the supplied XBL image matches `xbl_b`.
+
+That slot comparison was later performed without downloading the partition.
+The active slot was `b`; ADB's `Rooted debugging` option was temporarily
+enabled, and the read-only SHA-256 of `/dev/block/by-name/xbl_b` was
+`9b45fc55dd535442b7b403da58f2941a2da14ad53c8954695a389db121f66890`. The
+partition size was 3,670,016 bytes. Its first 2,568,192 bytes hashed to the
+same value as the package's `xbl.img`, and the full partition hash matched the
+package image followed by 1,101,824 zero bytes. This confirms that active
+`xbl_b` contains the exact supplied `xbl.img` with zero padding to partition
+size. Slot `xbl_a` was not checked. Rooted debugging was switched off after
+the hash; `adb unroot` reported that `adbd` was already non-root, and
+the later `adb shell id` confirmed UID 2000. Rooted debugging was also
+switched off after reading the device-tree properties. No partition was
+written, and no partition or device-tree binary was copied to the host.
 
 The archive also contains a 53,604,352-byte `boot.img`. Its Android header
 reports version 1, 4096-byte pages, a kernel size of `0x2ce4a31`, and a
@@ -149,8 +206,9 @@ The exact display panel and Himax assembly variant remain unconfirmed on this
 handset. Amber's public kernel source selects an HX83112A Truly panel in its
 Yandex SDM630 device tree, but the normal ADB shell could not read
 `/proc/device-tree/compatible` to verify the loaded tree. The Wi-Fi combo chip
-also remains unknown. No device root access was used and no raw device-tree
-files were copied.
+also remains unknown. Rooted debugging was temporarily enabled for read-only
+XBL hashing and selected memory properties, then turned off; no raw
+device-tree files were copied.
 
 ## Porting references
 
@@ -169,10 +227,8 @@ entry or Amber-specific boot result has been found.
   reports `unlocked: yes` and `secure: yes`; this alone does not establish all
   boot-chain behavior.
 - Which boot firmware partition on the connected handset matches the local
-  stock package? Vendor identity strings and the `8710` build label broadly
-  match the phone's earlier `8710-01` fastboot report, but the phone's
-  `xbl_a`/`xbl_b` contents have not been read; ADB root is disabled on this
-  build. Exact package-to-device revision identity is unverified.
+  stock package? Active `xbl_b` matches `xbl.img` from the package, including
+  zero padding to partition size. The inactive `xbl_a` slot was not checked.
 - Can an Amber-specific image be temporarily booted without changing persistent
   partitions? No Amber image exists yet, and temporary boot has not been tried.
 - Is any existing UniXNU kernel or userspace build compatible with Amber? This

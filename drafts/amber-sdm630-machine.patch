@@ -220,3 +220,14 @@
  	MOV64   x0, SCTLR_EL1_DEFAULT
  	MSR_SCTLR_EL1_X0
  	isb		sy
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -79,3 +79,8 @@
+ #include <console/serial_protos.h>
+ 
++#if defined(ARM64_BOARD_CONFIG_SDM630)
++/* ArmCpu owns optional sleep setup; keep the hook null unless enabled. */
++void (*arm64_platform_sleep_hook)(boolean_t boot_cpu) = 0;
++#endif
++
+ #if CONFIG_TELEMETRY

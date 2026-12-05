@@ -17,3 +17,10 @@ index 2b8a2c1..0000000 100755
 +recipe = ROOT / 'build/xnu/ios-obj' / f'DEVELOPMENT_ARM64_{machine}' / 'iokit/DEVELOPMENT/IOPlatformExpert.cpo.json'
  record = json.loads(recipe.read_text().strip().rstrip(','))
  directory = 'GopFramebuffer' if runtime in ('NativeLegacyDisplay', 'NativeGOPPresenter') else 'AdrenoMetal' if runtime in ('NativeOfflineGPU', 'NativeOfflineAccelerator', 'NativeIOGPUProviderProbe') else identifier
+@@ -85,4 +87,6 @@
+ command.extend(['-Wall', '-Wextra', '-Werror', '-Wno-unused-parameter',
+                 '-Wno-c99-designator', '-Wno-reorder-init-list', '-Wno-deprecated-enum-enum-conversion',
+                 '-Wno-unnecessary-virtual-specifier', '-I', str(ROOT / '.cache/xnu-work/osfmk')])
++if component == 'ArmCpu':
++    command.append('-fno-lto')
+ if component in ('NativeVirtioBlock', 'NativeRamBlock', 'NativeUfs'):

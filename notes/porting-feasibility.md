@@ -620,6 +620,19 @@ input path. The current profiles contain no machine selector. Keep
 BCM2837 as the default for existing devices while adding the Amber selection;
 do not rename or overwrite its current outputs.
 
+[`drafts/unixnu-machine-config-selection.patch`](../drafts/unixnu-machine-config-selection.patch)
+is a proposal against UniXNU source revision
+`137740473de6ce9026484f69eb3c5d1703cf77ee`. It adds a validated
+`[kernel] machine_config` input (defaulting to `BCM2837`), carries it through
+the XNU driver's environment, derives the compile-record and object paths,
+and parameterizes all four OS-profile kernel paths. The two XNU build passes,
+header cache marker, and machine-specific header object directories follow the
+same selection. The patch applies to a clean copy of that UniXNU revision;
+`bash -n` and Python syntax parsing pass. It has not been applied to the
+UniXNU checkout or exercised through the complete driver/build pipeline. The
+normal pipeline therefore remains BCM2837-only until this integration is
+adopted and an Amber board sets `machine_config = "SDM630"`.
+
 The current connected-device check was read-only. It confirmed the live FDT
 PSCI SMC interface, two Linux four-core groups, eight online CPUs, and the
 kernel's seven-counter PMU report. It did not enter fastboot or recovery, boot

@@ -14,7 +14,7 @@ They are not an Amber configuration and have not been validated on Amber.
 | Android boot image | Active slot verified against matching OTA | The active 64 MiB `boot_b` partition is the matching 2020-07-24 OTA boot image followed by zero padding. The live FDT differs from its stored Amber FDT only in splash size. |
 | Memory reservations | Post-handoff layout verified; pre-handoff map probe host-built | Android reports the `0x000ff000` splash-to-DFPS gap as System RAM after handoff. Its earlier owner remains unknown. The opt-in DarwinBoot map diagnostic compiles against pinned EDK2, but still needs a supported firmware launch and on-device capture. |
 | Minimal ADT inputs | Host prototype compiled | [`drafts/amber-platform-minimal.dts`](drafts/amber-platform-minimal.dts) compiles and generates an ADT with eight CPUs, PSCI SMC, and the live GIC registers; it is not a full board tree. |
-| Amber XNU kernel work | Experimental SDM630 XNU target host-built | A scratch XNU tree links an arm64 kernel under `MACHINE_CONFIGS=SDM630`, with eight CPUs and an Affinity1 reset-vector path. Live Android maps those CPUs to two four-core Affinity1 groups. The optional Cortex-A53 SMPEN write is documented but disabled because EL3 access permissions at handoff are unknown. UniXNU’s regular build pipeline still selects BCM2837; platform hooks, prelink and device boot remain unimplemented. |
+| Amber XNU kernel work | Experimental SDM630 XNU target host-built | A scratch XNU tree links an arm64 kernel under `MACHINE_CONFIGS=SDM630`, with eight CPUs and an Affinity1 reset-vector path. Live Android maps those CPUs to two four-core Affinity1 groups. The optional Cortex-A53 SMPEN write is documented but disabled because EL3 access permissions at handoff are unknown. A draft patch makes the UniXNU machine selector configurable; the regular pipeline has not integrated it. Platform hooks, prelink and device boot remain unimplemented. |
 | Bootloader readout | Documented | Fastboot reports `kernel: uefi`, `unlocked: yes`, `secure: yes`, and A/B slots with B active. |
 | iOS boot on Amber | Not tested | No Amber iOS image has been built or booted; no bootloader settings or partitions have been changed. |
 | iOS user interface on Amber | Not tested | No iOS image has been built or booted on this phone. |
@@ -30,9 +30,8 @@ number or account data is recorded here.
 
 ## Next work
 
-1. Make SDM630 an end-to-end machine choice in the regular UniXNU build path.
-   The build script, compile-record gate, object directories, and iPadOS
-   profile currently hardcode BCM2837. Then move CPU startup into a pinned
+1. Integrate and build-check the proposed [machine-selection patch](drafts/unixnu-machine-config-selection.patch)
+   in the regular UniXNU build path. Then move CPU startup into a pinned
    SDM630 SoC layer, resolve the one-scheduler-cluster model, establish SMPEN
    access before enabling caches, add the sourced `ArmCpu` platform hook, and
    keep sleep disabled until its wake path is implemented.

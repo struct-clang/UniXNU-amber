@@ -140,7 +140,10 @@ already passes the selected XNU machine config into the build driver, but the
 component builder currently hardcodes the BCM2837
 `IOPlatformExpert.cpo.json` path. Its draft now needs that path selected from
 `UNIXNU_XNU_MACHINE_CONFIG` as well; otherwise the ArmCpu archive may compile
-with the wrong board define. Neither draft has been integrated or built.
+with the wrong board define. The timer patch passes `patch --dry-run -p1`
+against a clean copy of the pinned ArmCpu component checkout; it has not been
+applied to the component source or built. The machine-selection changes also
+remain an integration proposal rather than a full Amber build.
 
 ## SDM660 EDK2 reference limits
 

@@ -22,3 +22,5 @@
 +#else
 +	gicr_write32(GICR_ISENABLER0, (1U << 27));
 +#endif
+ 
+ 	// Enable system register access

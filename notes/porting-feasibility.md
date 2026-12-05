@@ -116,6 +116,13 @@ integration requirements:
 | UniXNU `ArmCpu` at the pinned UniXNU snapshot | The normal GIC ISR enables PPI 27 and routes INTID 27 to `rtclock_intr()`; the optional sleep wake loop also treats INTID 27 as the virtual timer. Sleep defaults off, but the normal timer handler is active. | Amber's live virtual timer is INTID 19. The current component would not enable or dispatch Amber's timer as the XNU clock interrupt. Adapt its enable mask and normal ISR dispatch to the Amber PPI before the first XNU boot; update the sleep path before enabling sleep. |
 | Pinned XNU `xnu-10063.141.1` (source commit `d8b80295118ef25ac3a784134bcf95cd8e88109f`), `pexpert/arm/pe_fiq.c` | Under `HAS_GIC_V3`, `pe_init_fiq()` looks up `/arm-io/gic`, expects four 64-bit `reg` cells, panics if the node is absent, and enables PPI 27 in Group 0. `PE_init_cpu()` calls it; CPU initialization calls `PE_init_cpu()`. | The Amber ADT draft exports the GIC only as `/arm-io/intc`, and Amber's live virtual timer is INTID 19. The SDM630 target must make early XNU accept the node name and use the Amber timer PPI, as well as enabling `HAS_GIC_V3`. |
 
+The later `ArmCpu::wakeRedistributor()` path writes `0xffffffff` to the local
+SGI/PPI `IGROUPR0`, assigning all local interrupts to Group 1, and its normal
+timer setup enables the selected PPI before enabling `ICC_IGRPEN1_EL1`. This
+provides a source-level Group 0-to-Group 1 transition after XNU's early FIQ
+setup. The transition order has not been observed on Amber, so the two stages
+still need runtime validation before relying on timer interrupts.
+
 The earlier successful XNU host link does not qualify either interface: its
 compile record selected `ARM64_BOARD_CONFIG_BCM2837`, whose board header does
 not set `HAS_GIC_V3`; the guarded GICv3 body was not exercised. The Amber
@@ -713,6 +720,37 @@ The draft DTS compiled with `dtc`, and the checked UniXNU converter emitted a
 not an Amber boot result. The prototype omits the Apple product identity,
 peripheral inventory, reserved-memory map, firmware-owned ranges and runtime
 UEFI/HOB inputs; generated binary files remain outside Git.
+
+## DarwinBoot to XNU entry ABI
+
+Source inspection of the pinned UniXNU DarwinBoot loader and pinned XNU
+`b7545ced` confirms the loader's `DARWIN_BOOT_ARGS` offsets match the Darwin 23
+`boot_args` layout: `Video` is at `0x28`, the device-tree pointer at `0x60`,
+the command line at `0x6c`, `memSizeActual` at `0x478`, and the structure is
+`0x480` bytes. The loader sets the XNU virtual and physical bases, memory
+window, used-image end, device tree and display fields before transferring
+control. Its final ARM64 shim runs at EL1, drops the data/instruction caches
+and MMU, invalidates translations, then branches to the physical Mach-O entry.
+Pinned XNU's `_start` trampoline branches to `start_first_cpu`, which reads
+the boot-argument pointer from `x0` and uses the virtual base, physical base,
+memory size, and boot flags immediately. This verifies a source-level ABI
+match and makes the existing loader a plausible handoff mechanism for the
+SDM630 prototype.
+
+The UniXNU DT converter also builds the `/arm-io/ranges` mapping expected by
+XNU: it selects a non-zero base by aligning the lowest exported hardware
+register down to 16 MiB, stores the base and window size in `ranges`, and
+rewrites each exported register as an offset from that base. XNU's
+`pe_arm_get_soc_base_phys()` reads the base back and adds it to the GIC
+register offsets before mapping them. This is consistent with the Amber GIC
+values in the prototype DTS and avoids double-counting the physical base.
+
+This does not validate the contents of the Amber arguments or establish that
+the complete UEFI firmware payload can run on Amber. In particular, usable RAM
+must be derived from the accepted firmware memory map, not the coalesced FDT
+span, and the platform's early GIC, timer, CPU and pmap initialization still
+needs implementation and device evidence. No loader handoff or XNU boot has
+been attempted on the handset.
 
 ## Progress estimate
 

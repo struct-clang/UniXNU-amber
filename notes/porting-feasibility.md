@@ -493,7 +493,8 @@ separate HOB-list dump remains unimplemented.
 | Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff; earlier ownership remains open. | Capture the runtime UEFI memory map/HOB before OS handoff; do not treat post-handoff classification as pre-handoff evidence. |
 | Runtime UEFI memory map/HOB | Android does not expose it (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). The active XBL embeds 14 static DDR-map rows, but also contains RAM-partition-table/SMEM code paths; neither the live table nor the runtime HOB/`GetMemoryMap()` has been captured. A root ADB check found `/sys/kernel/debug/smem/mem`, but it returns `SMEM_HEAP_INFO is NULL`; the version listing does not expose the RAM partition table. The opt-in DarwinBoot probe host-builds against pinned Mu_Basecore but has not run in firmware. | No supported table-content interface has been identified. Determine a supported non-persistent firmware launch path, then capture `GetMemoryMap()` before the probe exits and add a HOB dump if its pointer is available. |
 | XNU CPU startup | Experimental SDM630 machine target host-builds with eight CPU slots and an Affinity1 reset path. Android reports all eight CPUs online across two four-core Affinity1 groups; PSCI 1.0 uses SMC, and Linux brings up all eight. UEFI handoff state, CPUECTLR_EL1.SMPEN state, EL1 write permission, and XNU startup are unverified. The draft selector leaves `build-arm-driver.py`'s compile-record lookup hardcoded to BCM2837. | Extend machine selection through the component archive build too; resolve XNU's topology model without enabling Apple-only `HAS_CLUSTER` paths; confirm EL3 SMPEN setup or the EL1 access grant and safe per-core write; add PSCI/GIC platform hooks before any XNU CPU_ON test. |
-| Early XNU GIC and timer setup | Pinned XNU's `HAS_GIC_V3` path looks for `/arm-io/gic` and enables PPI 27 in Group 0; `ArmCpu` separately enables and dispatches timer INTID 27 through `rtclock_intr()` in Group 1. Amber's live tree exports `/arm-io/intc` and timer INTID 19. The drafts now cover both early XNU and driver paths, but neither has been built together. | Resolve the two-stage Group 0/Group 1 ownership and PPI selection in one integrated target build, then verify its timer IRQ path before a device boot. |
+| Early XNU GIC and timer setup | Early XNU GICv3 path is included in the linked SDM630 scratch target; `ArmCpu` timer adapter is not integrated into its build. | Resolve the two-stage Group 0/Group 1 ownership and PPI selection in one integrated target build, then verify its timer IRQ path before a device boot. |
+| Reproducible XNU host link | The scratch final link succeeded with the Xcode LTO object and UniXNU's locally built `libfirehose_kernel`; a normal link using the standalone Xcode SDK cannot locate that archive. | Add a maintained build invocation that supplies the local kernel archive search path while keeping the iPhoneOS SDK as the compile/sysroot SDK, then reproduce the link through Make. |
 | Exact running kernel source revision | Binary identity is now verified against the matching OTA: 4.4.206, `-Amber@aosp+`, 2020-07-23 build time, and Amber/SDM630 config. Closest public board-specific source remains Yandex `lineage-17.1` commit `612b7ce2` (4.4.205, `-lineageos`); exact source commit is still unknown. | Locate a verifiable source archive or build manifest for this exact package; until then treat the public branch as the closest reference, not its exact source. |
 | SDM630 shared SoC layer | Not found. Checked EDK2 source has SDM660 but no SDM630 package; only individually matching GIC, timer, and SDHCI facts support limited reuse. | Define a new SDM630 layer from pinned primary sources, or establish a compatible upstream package before selecting reusable code. |
 | Amber board configuration and image | Not started; UEFI FD runtime address/size, full memory ownership, and boot-image settings are not verified. | Fill sourced fields only after resolving the map and active boot inputs; then host-build and inspect the image before any device boot experiment. |
@@ -761,6 +762,32 @@ span, and the platform's early GIC, timer, CPU and pmap initialization still
 needs implementation and device evidence. No loader handoff or XNU boot has
 been attempted on the handset.
 
+## SDM630 target kernel host link
+
+The scratch SDM630 XNU target now produces a linked ARM64 Mach-O executable.
+It uses the candidate iPadOS `17.7.11-21H461` / XNU `10063.141.1` profile,
+`MACHINE_CONFIGS=SDM630`, the DEVELOPMENT kernel config, and the Amber draft
+CPU/GIC patches. The output is 17,870,416 bytes with SHA-256
+`63c6c4738cbda5a51ac702230d305841cdbb5aa9916070cb272b78a7b23991bb`.
+`file` identifies it as an arm64 Mach-O executable; `otool` reports
+`MH_EXECUTE` and an iOS minimum version of 17.0, and `nm` locates XNU's
+`__start` entry at `0xfffffff007b4b488`.
+
+The first normal Make link reached LTO and then failed because the installed
+Xcode SDK had no `libfirehose_kernel`. The matching archive was already built
+in UniXNU's local iOS profile SDK. The scratch final link was completed
+explicitly with Xcode's `justlto.o` output and that archive. This proves the
+target can be linked on the host; the repeatable Make invocation still needs
+to pass the local archive search path without replacing the iPhoneOS SDK used
+for compilation and the sysroot.
+
+This executable is not a bootable Amber image. It has not been prelinked or
+wrapped in a DarwinBoot/BootShim payload, and it was not run on the handset.
+Its successful link does not validate XNU's early memory, pmap, PSCI, GIC,
+timer, or secondary-CPU behavior. The remaining platform implementation,
+Amber ADT, accepted UEFI memory map, and device-side bring-up are still
+required before a temporary boot attempt can be assessed.
+
 ## Progress estimate
 
 About 80% of the pre-port investigation is complete. This is a rough estimate
@@ -771,8 +798,9 @@ candidate are established. The outstanding pre-port work is chiefly the
 runtime UEFI/HOB memory map (including the SMEM RAM partition table), ownership
 of the display gap before OS handoff, exact Android source provenance, and a
 sourced SDM630 layer. Host-side XNU porting has begun with an experimental
-machine target and CPU-start prototype, but a complete Amber platform layer,
-board profile and device verification remain outstanding. The 2026-12-05
+machine target, CPU-start prototype, and host-only target kernel link, but a
+complete Amber platform layer, board profile and device verification remain
+outstanding. The 2026-12-05
 rooted check found no usable RAM-table data in SMEM debugfs; the early XNU GIC
 lookup and normal timer PPI mismatches are newly recorded first-boot blockers.
 The regular UniXNU machine-selection path, including the ArmCpu archive

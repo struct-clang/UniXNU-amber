@@ -15,6 +15,7 @@ They are not an Amber configuration and have not been validated on Amber.
 | Memory reservations | Post-handoff layout verified; pre-handoff map probe host-built | Android reports the `0x000ff000` splash-to-DFPS gap as System RAM after handoff. Its earlier owner remains unknown. The opt-in DarwinBoot map diagnostic compiles against pinned EDK2, but still needs a supported firmware launch and on-device capture. |
 | Minimal ADT inputs | Host prototype compiled | [`drafts/amber-platform-minimal.dts`](drafts/amber-platform-minimal.dts) compiles and generates an ADT with eight CPUs, PSCI SMC, and the live GIC registers; it is not a full board tree. |
 | Amber XNU kernel work | Experimental SDM630 XNU target host-built | A scratch XNU tree links an arm64 kernel under `MACHINE_CONFIGS=SDM630`, with eight CPUs and an Affinity1 reset-vector path. Live Android maps those CPUs to two four-core Affinity1 groups. The optional Cortex-A53 SMPEN write is documented but disabled because EL3 access permissions at handoff are unknown. A draft patch makes the UniXNU machine selector configurable; the regular pipeline has not integrated it. Platform hooks, prelink and device boot remain unimplemented. |
+| Early GIC and timer setup | Adapter work identified | If enabled in the Amber target, pinned XNU's GICv3 init looks for `/arm-io/gic` while the Amber ADT draft exports `/arm-io/intc`; the BCM2837 host build did not exercise that branch. The timer INTID mismatch (27 vs Amber's 19) affects optional sleep handling, which defaults off. |
 | Bootloader readout | Documented | Fastboot reports `kernel: uefi`, `unlocked: yes`, `secure: yes`, and A/B slots with B active. |
 | iOS boot on Amber | Not tested | No Amber iOS image has been built or booted; no bootloader settings or partitions have been changed. |
 | iOS user interface on Amber | Not tested | No iOS image has been built or booted on this phone. |
@@ -33,7 +34,8 @@ number or account data is recorded here.
 1. Integrate and build-check the proposed [machine-selection patch](drafts/unixnu-machine-config-selection.patch)
    in the regular UniXNU build path. Then move CPU startup into a pinned
    SDM630 SoC layer, resolve the one-scheduler-cluster model, establish SMPEN
-   access before enabling caches, add the sourced `ArmCpu` platform hook, and
+   access before enabling caches, resolve XNU's `/arm-io/gic` lookup and the
+   Amber timer PPI 3 / INTID 19, add the sourced `ArmCpu` platform hook, and
    keep sleep disabled until its wake path is implemented.
 2. Determine which pre-kernel stage changes the stored splash reservation and
    capture the UEFI memory map/HOB before OS handoff; the live Android map only

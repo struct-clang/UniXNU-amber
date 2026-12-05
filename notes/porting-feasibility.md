@@ -1,6 +1,6 @@
 # Amber porting feasibility
 
-Research snapshot: 2026-12-02. This is a source review, not a build or device
+Research snapshot: 2026-12-05. This is a source review, not a build or device
 boot result.
 
 ## Platform identity
@@ -97,6 +97,41 @@ and [UniXNU-Lavender's pinned board facts](https://github.com/Chromitsune/UniXNU
 Inference: matching GIC and timer values make limited platform-code reuse
 plausible. They do not prove that the complete SDM660 profile, PMIC wiring,
 memory map, storage controller setup, GPU, or firmware path can be reused.
+
+## Early GIC and timer compatibility
+
+The live Amber timer node's four interrupt tuples are `<1 1 0xf08>`,
+`<1 2 0xf08>`, `<1 3 0xf08>`, and `<1 0 0xf08>`. The ARM timer binding orders
+these as secure physical, non-secure physical, virtual, and hypervisor physical
+timers ([binding](https://github.com/torvalds/linux/blob/master/Documentation/devicetree/bindings/timer/arm%2Carch_timer.yaml)).
+The third tuple is therefore PPI number 3. For GICv3 this is INTID 19 (PPI
+INTIDs occupy 16–31); this is an interpretation of the live FDT and binding,
+not a register-level observation.
+
+One early-boot dependency and one optional sleep dependency need Amber-specific
+handling:
+
+| Source path | Verified behavior | Amber consequence |
+| --- | --- | --- |
+| UniXNU `ArmCpu` at the pinned UniXNU snapshot | `kVirtualTimerPpi` is hardcoded to 27; the optional sleep wake loop treats INTID 27 as the virtual timer. Sleep defaults off. | Amber's live virtual timer is INTID 19. Resolve this before enabling sleep; this mismatch alone does not block the first XNU boot. |
+| Pinned XNU `xnu-10063.141.1` (source commit `d8b80295118ef25ac3a784134bcf95cd8e88109f`), `pexpert/arm/pe_fiq.c` | Under `HAS_GIC_V3`, `pe_init_fiq()` looks up `/arm-io/gic`, expects four 64-bit `reg` cells, and panics if the node is absent. `PE_init_cpu()` calls it; CPU initialization calls `PE_init_cpu()`. | The Amber ADT draft currently exports the GIC only as `/arm-io/intc`. If the Amber target enables this GICv3 path, early XNU needs an `/intc` lookup fallback or a carefully limited `gic` register alias while preserving `/arm-io/intc` for `ArmCpu`. |
+
+The earlier successful XNU host link does not qualify either interface: its
+compile record selected `ARM64_BOARD_CONFIG_BCM2837`, whose board header does
+not set `HAS_GIC_V3`; the guarded GICv3 body was not exercised. The Amber
+machine target and its GICv3 configuration do not yet exist. UniXNU's generic
+ADT converter can emit differently named hardware nodes, but
+`ArmDTPlatform::createDeviceNubs()` publishes every `/arm-io` child. If using a
+`gic` alias, keep it as a register view without interrupt-controller
+properties and verify that it does not become a second interrupt provider.
+Alternatively, patch the pinned XNU lookup to accept `/arm-io/intc` and keep a
+single GIC node. Neither approach has been implemented or tested yet.
+
+The timer tuple order and PPI range follow the Linux
+[ARM timer binding](https://github.com/torvalds/linux/blob/master/Documentation/devicetree/bindings/timer/arm%2Carch_timer.yaml)
+and [GIC binding](https://github.com/torvalds/linux/blob/master/Documentation/devicetree/bindings/interrupt-controller/arm%2Cgic.yaml).
+The binding's recommendation for PPI 27 on some platforms is not evidence that
+Amber uses 27; the live Amber FDT specifies PPI 3.
 
 ## SDM660 EDK2 reference limits
 
@@ -430,6 +465,7 @@ separate HOB-list dump remains unimplemented.
 | Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff; earlier ownership remains open. | Capture the runtime UEFI memory map/HOB before OS handoff; do not treat post-handoff classification as pre-handoff evidence. |
 | Runtime UEFI memory map/HOB | Not exposed by Android (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). The opt-in DarwinBoot map probe applies to pinned UniXNU and host-builds against pinned Mu_Basecore; it has not run in firmware. | Determine whether a supported non-persistent launch path exists. Before using it, review the concrete launch and risks; then capture console output and add a separate HOB-list dump if the platform exposes the HOB pointer. |
 | XNU CPU startup | Experimental SDM630 machine target host-builds with eight CPU slots and an Affinity1 reset path. Android reports all eight CPUs online across two four-core Affinity1 groups; PSCI 1.0 uses SMC, and Linux brings up all eight. UEFI handoff state, CPUECTLR_EL1.SMPEN state, EL1 write permission, and XNU startup are unverified. | Add machine selection through the pinned UniXNU build pipeline; resolve XNU's topology model without enabling Apple-only `HAS_CLUSTER` paths; confirm EL3 SMPEN setup or the EL1 access grant and safe per-core write; add PSCI/GIC platform hooks before any XNU CPU_ON test. |
+| Early XNU GIC and timer setup | The GICv3 startup path looks for `/arm-io/gic` while the Amber ADT draft exports `intc`; the BCM2837 host build did not compile this branch. Separately, optional `ArmCpu` sleep handling expects INTID 27, while Amber's virtual timer is INTID 19; sleep is off by default. | Resolve the XNU node lookup before any target build that enables `HAS_GIC_V3`. Update and verify timer handling before enabling sleep; it is not itself a first-boot gate. |
 | Exact running kernel source revision | Binary identity is now verified against the matching OTA: 4.4.206, `-Amber@aosp+`, 2020-07-23 build time, and Amber/SDM630 config. Closest public board-specific source remains Yandex `lineage-17.1` commit `612b7ce2` (4.4.205, `-lineageos`); exact source commit is still unknown. | Locate a verifiable source archive or build manifest for this exact package; until then treat the public branch as the closest reference, not its exact source. |
 | SDM630 shared SoC layer | Not found. Checked EDK2 source has SDM660 but no SDM630 package; only individually matching GIC, timer, and SDHCI facts support limited reuse. | Define a new SDM630 layer from pinned primary sources, or establish a compatible upstream package before selecting reusable code. |
 | Amber board configuration and image | Not started; UEFI FD runtime address/size, full memory ownership, and boot-image settings are not verified. | Fill sourced fields only after resolving the map and active boot inputs; then host-build and inspect the image before any device boot experiment. |
@@ -668,6 +704,9 @@ runtime UEFI/HOB memory map, resolution of the display-gap owner before OS
 handoff, exact Android source provenance, and a sourced SDM630 layer. Host
 XNU work has started with an Amber CPU-start patch prototype, but a complete
 Amber platform layer, board profile and device verification remain outstanding.
+The estimate was refreshed on 2026-12-05; the newly found GIC-node and timer-PPI
+mismatches add implementation work and were not covered by the BCM2837 host
+build.
 The regular UniXNU machine-selection path is also still BCM2837-only. The
 estimate covers research and scoping; it does not mean 80% of the kernel port
 has been implemented.

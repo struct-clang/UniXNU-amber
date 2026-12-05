@@ -51,6 +51,8 @@
 
     timer {
         compatible = "arm,armv8-timer";
+        /* Live FDT order: secure phys, phys, virtual (PPI 3 / INTID 19), hyp phys. */
+        interrupts = <0x1 0x1 0xf08>, <0x1 0x2 0xf08>, <0x1 0x3 0xf08>, <0x1 0x0 0xf08>;
         clock-frequency = <19200000>;
     };
 };

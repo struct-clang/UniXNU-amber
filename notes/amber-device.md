@@ -20,7 +20,7 @@ bootloader settings or partitions were changed.
 | Android-visible memory | `/proc/meminfo`: `MemTotal=3830440 kB`, `CmaTotal=163840 kB` |
 | Live device-tree memory banks | `0x80000000/0x80000000` and `0x100000000/0x7e4c0000` (base/size) |
 | Live device-tree GICv3 registers | Distributor `0x17a00000/0x10000`; redistributor `0x17b00000/0x100000`; stride `0x20000` |
-| Live ARM architectural timer | `19.2 MHz` (`0x124f800`) |
+| Live ARM architectural timer | `19.2 MHz` (`0x124f800`); virtual timer is GIC PPI 3 (INTID 19) |
 | Live eMMC boot controller | `qcom,sdhci-msm-v5`; host `0x0c0c4000/0x1000`, command queue `0x0c0c5000/0x1000`, SPIs 110 and 112, 8-bit bus |
 | Live display panel selector | Linux boot arguments select HX83112A Truly 1080p video configuration; the physical module remains unverified |
 | Live display splash reservation | `0x9d400000/0x02300000` (base/size) |
@@ -156,9 +156,14 @@ The saved live FDT decompilation reports eight enabled CPU nodes. Their MPIDR
 affinities are `0x0–0x3` and `0x100–0x103`; `/cpus/cpu-map` groups those sets
 into two four-core clusters. Each node uses `compatible = "arm,armv8"` and
 `enable-method = "psci"`. The root `/psci` node reports `arm,psci-1.0` with
-`method = "smc"`. The architectural timer frequency is 19.2 MHz. These are
-live-tree values; they establish the firmware handoff interface but do not by
-themselves establish XNU CPU-start behavior or usable sleep support.
+`method = "smc"`. The architectural timer frequency is 19.2 MHz and its
+`interrupts` cells are `<1 1 0xf08>, <1 2 0xf08>, <1 3 0xf08>, <1 0 0xf08>`.
+The ARM timer binding orders these as secure physical, non-secure physical,
+virtual, then hypervisor physical timer interrupts. The virtual timer therefore
+uses PPI number 3, which maps to GIC INTID 19. The raw flags cell is recorded
+without interpreting its trigger semantics. These are live-tree values; they
+establish the firmware handoff interface but do not by themselves establish
+XNU CPU-start behavior or usable sleep support.
 
 Selected live `reserved-memory/*/reg` properties decoded as follows:
 

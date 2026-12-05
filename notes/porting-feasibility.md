@@ -745,6 +745,15 @@ rewrites each exported register as an offset from that base. XNU's
 register offsets before mapping them. This is consistent with the Amber GIC
 values in the prototype DTS and avoids double-counting the physical base.
 
+DarwinBoot defaults to a 256 MiB physical window unless the ADT's
+`/chosen/darwinboot-memory-size` property requests a different size. Without
+an excluded-range table, it allocates the entire window from one contiguous
+UEFI conventional-memory run; it does not automatically add the rest of
+Amber's DRAM span to XNU's managed memory. This gives a bounded first-handoff
+option, but neither a suitable Amber run nor enough memory for a usable iOS
+system has been established. Choose the board's window only after inspecting
+the firmware map and validating XNU's memory requirements.
+
 This does not validate the contents of the Amber arguments or establish that
 the complete UEFI firmware payload can run on Amber. In particular, usable RAM
 must be derived from the accepted firmware memory map, not the coalesced FDT

@@ -1,0 +1,17 @@
+--- a/ArmCpu.cpp
++++ b/ArmCpu.cpp
+@@ -110,1 +110,5 @@
+-static const uint32_t kVirtualTimerPpi = 27;
++#if defined(ARM64_BOARD_CONFIG_SDM630)
++static const uint32_t kVirtualTimerPpi = 19; // Amber live FDT: PPI 3 / INTID 19
++#else
++static const uint32_t kVirtualTimerPpi = 27;
++#endif
+@@ -160,2 +164,2 @@
+-// Redistributor ISENABLER0: the kernel's SGI 0 and virtual timer PPI 27.
+-static const uint32_t kSgiPpiEnable = 1U | (1U << 27);
++// Redistributor ISENABLER0: the kernel's SGI 0 and virtual timer PPI.
++static const uint32_t kSgiPpiEnable = 1U | (1U << kVirtualTimerPpi);
+@@ -845,1 +849,1 @@
+-    if ((id & 0xffffff) == 27) {
++    if ((id & 0xffffff) == kVirtualTimerPpi) {

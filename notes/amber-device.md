@@ -43,7 +43,7 @@ bootloader settings or partitions were changed.
 | Active slot | `b` of 2 |
 | Boot partition size | `boot_a` and `boot_b`: 64 MiB each |
 | Bootloader version | `8710-01` |
-| ADB root access | Temporarily enabled for read-only XBL and live device-tree inspection, then disabled; current ADB shell is UID 2000 (`shell`) |
+| ADB root access | ADB shell runs as UID 2000 (`shell`); `su 0` currently grants UID 0 for read-only checks |
 
 ## Read-only probe provenance
 
@@ -151,6 +151,18 @@ tree family, but does not identify its exact source revision. After collection,
 mode, not the phone's root-debugging setting. Linux exposes
 `/sys/firmware/fdt` on this build but no `/sys/firmware/efi` memory-map
 directory, so the runtime UEFI memory map/HOB remains unavailable.
+
+On 2026-12-05, the phone was again visible over USB ADB. `adb shell id`
+reported UID 2000, while `adb shell su 0 id` reported UID 0. The root-readable
+`/sys/kernel/debug/smem/mem` endpoint returned `SMEM_HEAP_INFO is NULL`; its
+`version` endpoint listed legacy SMEM/proc-comm version slots but no RAM
+partition-table contents or UEFI map. This is a verified limitation of the
+exposed debugfs interface, not evidence that the SMEM RAM partition table is
+absent. It does not resolve the runtime HOB or the splash-gap owner.
+The observed `mem` behavior is consistent with Qualcomm's later
+[`smem_debug.c` implementation](https://android.googlesource.com/kernel/msm/%2B/android-msm-bluecross-4.9-pie-qpr1/drivers/soc/qcom/smem_debug.c),
+which reads the legacy allocation heap; that 4.9 source is a reference, not
+the exact source for Amber's 4.4.206 kernel.
 
 The saved live FDT decompilation reports eight enabled CPU nodes. Their MPIDR
 affinities are `0x0–0x3` and `0x100–0x103`; `/cpus/cpu-map` groups those sets

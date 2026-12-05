@@ -1,0 +1,19 @@
+diff --git a/scripts/build-arm-driver.py b/scripts/build-arm-driver.py
+index 2b8a2c1..0000000 100755
+--- a/scripts/build-arm-driver.py
++++ b/scripts/build-arm-driver.py
+@@ -3,6 +3,7 @@
+ import argparse
+ import json
++import os
+ import tomllib
+ from pathlib import Path
+ import subprocess
+ import sys
+@@ -39,4 +40,5 @@
+ component = args.component
+-recipe = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo.json'
++machine = os.environ.get('UNIXNU_XNU_MACHINE_CONFIG', 'BCM2837')
++recipe = ROOT / 'build/xnu/ios-obj' / f'DEVELOPMENT_ARM64_{machine}' / 'iokit/DEVELOPMENT/IOPlatformExpert.cpo.json'
+ record = json.loads(recipe.read_text().strip().rstrip(','))
+ directory = 'GopFramebuffer' if runtime in ('NativeLegacyDisplay', 'NativeGOPPresenter') else 'AdrenoMetal' if runtime in ('NativeOfflineGPU', 'NativeOfflineAccelerator', 'NativeIOGPUProviderProbe') else identifier

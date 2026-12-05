@@ -136,14 +136,15 @@ Amber uses 27; the live Amber FDT specifies PPI 3.
 The draft [`amber-armcpu-virtual-timer.patch`](../drafts/amber-armcpu-virtual-timer.patch)
 selects INTID 19 when XNU builds with `ARM64_BOARD_CONFIG_SDM630`, retaining
 INTID 27 for existing machine targets. The pinned machine-selection draft
-already passes the selected XNU machine config into the build driver, but the
-component builder currently hardcodes the BCM2837
-`IOPlatformExpert.cpo.json` path. Its draft now needs that path selected from
-`UNIXNU_XNU_MACHINE_CONFIG` as well; otherwise the ArmCpu archive may compile
-with the wrong board define. The timer patch passes `patch --dry-run -p1`
-against a clean copy of the pinned ArmCpu component checkout; it has not been
-applied to the component source or built. The machine-selection changes also
-remain an integration proposal rather than a full Amber build.
+selects the XNU machine config from the board. The component builder currently
+hardcodes the BCM2837 `IOPlatformExpert.cpo.json` path, so the separate
+[`unixnu-machine-component-record.patch`](../drafts/unixnu-machine-component-record.patch)
+selects that path from `UNIXNU_XNU_MACHINE_CONFIG`. The machine selector and
+component-builder patches pass `git apply --check` against the pinned UniXNU
+source revision. The timer patch passes `patch --dry-run -p1` against a clean
+copy of the pinned ArmCpu component checkout. None has been applied to the
+source checkout or built together; this remains integration validation, not a
+full Amber build.
 
 ## SDM660 EDK2 reference limits
 

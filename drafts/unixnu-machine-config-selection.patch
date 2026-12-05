@@ -357,18 +357,3 @@
  # kernelcache.release.mac17j decompressed. mac17j keeps full symbol tables on the kernel and every kext,
  # so the prelink map is built from names; the fileset stays at its linked addresses, there is no slide.
  "kernelcache_sha256" = "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9"
---- a/scripts/build-arm-driver.py
-+++ b/scripts/build-arm-driver.py
-@@ -3,7 +3,8 @@
- import argparse
- import json
-+import os
- import tomllib
- from pathlib import Path
- import subprocess
-@@ -40,3 +41,4 @@
- component = args.component
--recipe = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo.json'
-+machine = os.environ.get('UNIXNU_XNU_MACHINE_CONFIG', 'BCM2837')
-+recipe = ROOT / 'build/xnu/ios-obj' / f'DEVELOPMENT_ARM64_{machine}' / 'iokit/DEVELOPMENT/IOPlatformExpert.cpo.json'
- record = json.loads(recipe.read_text().strip().rstrip(','))

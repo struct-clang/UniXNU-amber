@@ -1,0 +1,24 @@
+--- a/pexpert/arm/pe_fiq.c
++++ b/pexpert/arm/pe_fiq.c
+@@ -79,6 +79,9 @@
+ 	if (!gicd_base) {
+ 		// Find GIC DT node
+ 		error = SecureDTLookupEntry(NULL, "/arm-io/gic", &entry);
++#if defined(SDM630)
++		if (error != kSuccess) { error = SecureDTLookupEntry(NULL, "/arm-io/intc", &entry); }
++#endif
+ 		if (error != kSuccess) {
+ 			panic("%s: cannot find GIC node in DT", __func__);
+ 		}
+@@ -144,7 +144,11 @@
+ 	// Configure timers and legacy FIQ to be group 0
+ 	gicr_write32(GICR_IGROUPR0, 0x81FFFFFF);
+ 
+-	// Enable PPI 27
+-	gicr_write32(GICR_ISENABLER0, (1 << 27));
++	// Enable the platform's virtual timer PPI.
++#if defined(SDM630)
++	gicr_write32(GICR_ISENABLER0, (1U << 19)); // Amber live FDT: PPI 3 / INTID 19
++#else
++	gicr_write32(GICR_ISENABLER0, (1U << 27));
++#endif

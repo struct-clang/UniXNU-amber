@@ -257,24 +257,38 @@ XBL sets Cortex-A53 SMPEN or permits a later EL1 write. It cannot rule out
 setup by earlier secure firmware, ROM, or another component absent from this
 archive, and it does not reveal the live register state at OS handoff.
 
-XBL's embedded platform configuration strings include these candidate memory
-entries:
+XBL's embedded `[MemoryMap]` configuration contains these 14 DDR records:
 
-| Label | Base | Length | XBL map entry |
-| --- | ---: | ---: | --- |
-| Kernel | `0x80000000` | `0x05800000` | `AddMem`, `SYS_MEM`, `Reserv` |
-| DXE Heap | `0x94000000` | `0x09400000` | `AddMem`, `SYS_MEM`, `Conv` |
-| Display Reserved | `0x9d400000` | `0x02400000` | `AddMem`, `MEM_RES`, `LdData` |
-| FV Region | `0x9f800000` | `0x00200000` | `AddMem`, `SYS_MEM`, `BsData` |
-| ABOOT FV | `0x9fa00000` | `0x00200000` | `AddMem`, `SYS_MEM`, `Reserv` |
-| UEFI FD | `0x9fc00000` | `0x00300000` | `AddMem`, `SYS_MEM`, `BsData` |
-| UEFI Stack | `0x9ff90000` | `0x00040000` | `AddMem`, `SYS_MEM`, `BsData` |
+| Label | Base | Length | HOB action | Resource / attribute | EFI type | Cache attribute |
+| --- | ---: | ---: | --- | --- | --- | --- |
+| Kernel | `0x80000000` | `0x05800000` | `AddMem` | `SYS_MEM / SYS_MEM_CAP` | `Reserv` | `WRITE_BACK_XN` |
+| SMEM | `0x86000000` | `0x00200000` | `AddMem` | `MEM_RES / UNCACHEABLE` | `Reserv` | `UNCACHED_UNBUFFERED_XN` |
+| DXE Heap | `0x94000000` | `0x09400000` | `AddMem` | `SYS_MEM / SYS_MEM_CAP` | `Conv` | `WRITE_BACK_XN` |
+| Display Reserved | `0x9d400000` | `0x02400000` | `AddMem` | `MEM_RES / WRITE_THROUGH` | `LdData` | `WRITE_THROUGH_XN` |
+| FV Region | `0x9f800000` | `0x00200000` | `AddMem` | `SYS_MEM / SYS_MEM_CAP` | `BsData` | `WRITE_BACK_XN` |
+| ABOOT FV | `0x9fa00000` | `0x00200000` | `AddMem` | `SYS_MEM / SYS_MEM_CAP` | `Reserv` | `WRITE_BACK_XN` |
+| UEFI FD | `0x9fc00000` | `0x00300000` | `AddMem` | `SYS_MEM / SYS_MEM_CAP` | `BsData` | `WRITE_BACK` |
+| SEC Heap | `0x9ff00000` | `0x0008c000` | `AddMem` | `SYS_MEM / SYS_MEM_CAP` | `BsData` | `WRITE_BACK_XN` |
+| CPU Vectors | `0x9ff8c000` | `0x00001000` | `AddMem` | `SYS_MEM / SYS_MEM_CAP` | `BsData` | `WRITE_BACK` |
+| MMU PageTables | `0x9ff8d000` | `0x00003000` | `AddMem` | `SYS_MEM / SYS_MEM_CAP` | `BsData` | `WRITE_BACK_XN` |
+| UEFI Stack | `0x9ff90000` | `0x00040000` | `AddMem` | `SYS_MEM / SYS_MEM_CAP` | `BsData` | `WRITE_BACK_XN` |
+| DBI Dump | `0x9ffd0000` | `0x00027000` | `AddMem` | `SYS_MEM / SYS_MEM_CAP` | `RtData` | `WRITE_BACK_XN` |
+| Log Buffer | `0x9fff7000` | `0x00008000` | `AddMem` | `SYS_MEM / SYS_MEM_CAP` | `RtData` | `WRITE_BACK_XN` |
+| Info Blk | `0x9ffff000` | `0x00001000` | `AddMem` | `SYS_MEM / SYS_MEM_CAP` | `RtData` | `WRITE_BACK_XN` |
 
-The strings are from XBL's embedded `[MemoryMap]` configuration. It labels the
-entire display range `MEM_RES` and emits it through `AddMem`; the neighboring
-FV, ABOOT FV, UEFI FD, and stack entries have separate system-memory and EFI
-memory-type labels. This is the XBL build's intended HOB input, not a capture
-of the live HOB or the UEFI `GetMemoryMap()` result.
+These records were parsed from the XBL ELF's embedded config strings; that
+binary matches active `xbl_b`. The configured display span is `MEM_RES` and
+the later firmware allocations have their own EFI memory types. They describe
+the XBL build's configured HOB input, not the live HOB or UEFI
+`GetMemoryMap()` result. The XBL also contains `RamPartitionTableLib.c` and
+messages for a missing memory-map configuration or unreadable RAM partition
+table. This shows that the image contains those code paths, not which branch
+ran on this boot. The separate table may affect the runtime map. A TianoCore
+[Qualcomm UEFI reference](https://github.com/tianocore/edk2-platforms/blob/master/Platform/Qualcomm/QualcommMinPlatformPkg/README.md)
+describes XBL providing a RAM partition table through SMEM for UEFI map/HOB
+construction; that is Qualcomm architecture context, not proof of Amber's
+runtime table contents. Thus the parsed rows are a detailed static input, not
+the full live memory map.
 
 The supplied ABL ELF header has entry address `0x9fa00000`; its loadable
 program segment also begins at `0x9fa00000` and declares `0x22000` bytes of

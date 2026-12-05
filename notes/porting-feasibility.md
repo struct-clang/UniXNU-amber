@@ -492,9 +492,9 @@ separate HOB-list dump remains unimplemented.
 | Exact active Android DTB/DTBO source | Active `boot_b` exactly matches the matching OTA image. Its embedded Amber FDT is confirmed; the live FDT changes only the splash `reg` size. `dtb_idx`/`dtbo_idx` remain empty. | Identify the UEFI/ABL fixup or overlay that changes that property; compare against the pre-handoff FDT if accessible. |
 | Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff; earlier ownership remains open. | Capture the runtime UEFI memory map/HOB before OS handoff; do not treat post-handoff classification as pre-handoff evidence. |
 | Runtime UEFI memory map/HOB | Android does not expose it (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). The active XBL embeds 14 static DDR-map rows, but also contains RAM-partition-table/SMEM code paths; neither the live table nor the runtime HOB/`GetMemoryMap()` has been captured. A root ADB check found `/sys/kernel/debug/smem/mem`, but it returns `SMEM_HEAP_INFO is NULL`; the version listing does not expose the RAM partition table. The opt-in DarwinBoot probe host-builds against pinned Mu_Basecore but has not run in firmware. | No supported table-content interface has been identified. Determine a supported non-persistent firmware launch path, then capture `GetMemoryMap()` before the probe exits and add a HOB dump if its pointer is available. |
-| XNU CPU startup | Experimental SDM630 machine target host-builds with eight CPU slots and an Affinity1 reset path. Android reports all eight CPUs online across two four-core Affinity1 groups; PSCI 1.0 uses SMC, and Linux brings up all eight. The Amber draft selects the SDM630 compile record for `build-arm-driver.py`, and `ArmCpu` builds as a separate archive. UEFI handoff state, CPUECTLR_EL1.SMPEN state, EL1 write permission, and XNU startup are unverified. | Integrate the machine-selection patch into the regular pipeline; resolve XNU's topology model without enabling Apple-only `HAS_CLUSTER` paths; confirm EL3 SMPEN setup or the EL1 access grant and safe per-core write; add PSCI/GIC platform hooks before any XNU CPU_ON test. |
-| Early XNU GIC and timer setup | Early XNU GICv3 path is included in the SDM630 scratch target. In a disposable UniXNU worktree, the machine-selection and component-record patches apply together, and the normal `build-arm-driver.py ArmCpu` step builds the INTID 19 archive using the SDM630 compile record. A separate manual link force-loaded an ArmCpu archive. The pinned kernel script already force-loads `build/armcpu/libArmCpu.a` when `XNU_ARMCPU=1`, and the ARM64 profile selects ArmCpu. | Run the patched `build-xnu-4k-baseline.sh` Make path with the actual archive and compiled sleep-hook default, resolve the two-stage Group 0/Group 1 ownership and PPI selection, then verify the timer IRQ path before a device boot. |
-| Reproducible XNU host link | The scratch final link succeeded with the Xcode LTO object and UniXNU's locally built `libfirehose_kernel`; a normal link using the standalone Xcode SDK cannot locate that archive. | Add a maintained build invocation that supplies the local kernel archive search path while keeping the iPhoneOS SDK as the compile/sysroot SDK, then reproduce the link through Make. |
+| XNU CPU startup | Make-built SDM630 kernel uses eight CPU slots and an Affinity1 reset path. Android reports all eight CPUs online across two four-core Affinity1 groups; PSCI 1.0 uses SMC, and Linux brings up all eight. `__start` and the ArmCpu secondary-start code are present in the image. UEFI handoff state, CPUECTLR_EL1.SMPEN state, EL1 write permission, and actual XNU startup are unverified. | Resolve XNU's topology model without enabling Apple-only `HAS_CLUSTER` paths; confirm EL3 SMPEN setup or EL1 access grant and safe per-core write; verify PSCI CPU_ON and secondary startup before using additional cores. |
+| Early XNU GIC and timer setup | The Make-built image contains the SDM630 GICv3 path, `ArmCpu`, `ArmDTPlatform`, and `arm64_platform_sleep_hook`. ADT structural prerequisites for the generic platform expert are provided by the existing converter. The legacy `pe_arm_map_interrupt_controller()` path still expects a `master` controller and MMIO timer; its failure return is ignored, but legacy timebase registration is skipped. | Determine whether the generic timer and ArmCpu path fully replace legacy `ml_init_timebase()` setup; confirm runtime platform configuration, GIC Group 0/Group 1 ownership, and PPI delivery before a device boot. |
+| Reproducible XNU host link | The patched `build-xnu-4k-baseline.sh` Make path completed with SDM630, ArmCpu, ArmDTPlatform, source corecrypto, and the local kernel SDK `libfirehose_kernel`. Output identity is recorded below. A direct run of the build script was used with a pre-patched scratch XNU source tree; the full UniXNU CLI/prelink pipeline has not run. | Add an Amber board/profile and execute the full `unixnu build kernel`/prelink path; retain this Make-built kernel as the current host reference. |
 | Exact running kernel source revision | Binary identity is verified against the matching OTA: 4.4.206, `-Amber@aosp+`, 2020-07-23 build time, and Amber/SDM630 config. Closest public board-specific source remains Yandex `lineage-17.1` commit `612b7ce2` (4.4.205, `-lineageos`). The published [Yandex kernel source snapshot](https://github.com/yandex/YNDX000SB_kernel/commit/5af9ab2df5b6bad38e174501671d339e93f50232) dates to 2019-01-17 and its [Makefile](https://github.com/yandex/YNDX000SB_kernel/blob/5af9ab2df5b6bad38e174501671d339e93f50232/msm-4.4/Makefile) declares 4.4.78, so it is much older than the installed kernel. Exact source commit remains unknown. | Locate a verifiable source archive or build manifest for this exact package; until then treat the Lineage 4.4.205 branch as the closest reference, not its exact source. |
 | SDM630 shared SoC layer | Not found. Checked EDK2 source has SDM660 but no SDM630 package; only individually matching GIC, timer, and SDHCI facts support limited reuse. | Define a new SDM630 layer from pinned primary sources, or establish a compatible upstream package before selecting reusable code. |
 | Amber board configuration and image | Not started; UEFI FD runtime address/size, full memory ownership, and boot-image settings are not verified. | Fill sourced fields only after resolving the map and active boot inputs; then host-build and inspect the image before any device boot experiment. |
@@ -803,7 +803,59 @@ SHA-256 is
 This verifies the normal component-builder path and target ABI selection, but
 not the final XNU Make link or the INTID 19 interrupt path at runtime.
 
-## SDM630 XNU link with ArmCpu
+## ArmDTPlatform host build and ADT inputs
+
+In the same disposable UniXNU worktree, `build-arm-driver.py ArmDTPlatform`
+initially emitted an LLVM bitcode object because the XNU compile record uses
+full LTO, which failed the component script's arm64 Mach-O audit. The
+component-record draft now disables LTO for both `ArmCpu` and `ArmDTPlatform`.
+The repeated normal build produced a Mach-O archive and passed the arm64/iOS
+object audit; `libArmDTPlatform.a` SHA-256:
+`84e3f735920035b86ea04279cb31cf11790e9f6b5624f9af80f45e5614d3d305`.
+
+`ArmDTPlatform::configure()` requires `/cpus`, `/arm-io`, `/defaults`, and
+`/options`, plus `/chosen`'s `nvram-bank-size` and non-empty
+`nvram-proxy-data`. UniXNU's ADT converter creates `/defaults` and `/options`
+and supplies an 8 KiB volatile CHRP NVRAM proxy in `/chosen`; the Amber DTS
+provides the CPU/PSCI and GIC inputs from which `/cpus` and `/arm-io` are
+formed. This establishes that the structural checks can be met by the current
+builder without copying phone NVRAM. It does not show the platform expert
+configures successfully on the device or that all required peripherals are
+present.
+
+The XNU baseline also has a legacy `pe_arm_map_interrupt_controller()` path
+that searches for `interrupt-controller = "master"` and an MMIO timer `reg`.
+Amber describes a GICv3 interrupt-controller flag and a system-register timer
+PPI, not a memory-mapped timer. `pe_arm_init_interrupts()` returns early when
+those old nodes are absent, and its caller in `pe_init.c` ignores the return;
+the normal ArmCpu path enables the virtual timer PPI separately. Whether
+skipping this legacy registration leaves any required clock setup missing
+remains an explicit pre-boot question.
+
+## SDM630 XNU Make build with ArmCpu
+
+In a disposable UniXNU worktree, the machine-selection and component-record
+drafts were applied. Its scratch XNU source already contained the pinned
+UniXNU patch set and Amber's `amber-smp.patch` and
+`amber-sdm630-machine.patch`. The patched `build-xnu-4k-baseline.sh` then ran
+the actual XNU Make build with `XNU_ARMCPU=1`, `XNU_ARM_DT_PLATFORM=1`, and
+`XNU_SOURCE_CORECRYPTO14=1`, using the full Xcode toolchain and local kernel
+SDK archive. `UNIXNU_PATCH_LIST` was set to mark that scratch source as already
+patched, so the script skipped reapplying the series. The command exited 0.
+
+The resulting `mach.development.sdm630.unstripped` is a 19,186,544-byte
+arm64 Mach-O `MH_EXECUTE`, with iOS 17.0 `LC_BUILD_VERSION` and `__start` at
+`0xfffffff0073f8488`. `nm` finds the `ArmCpu` and `ArmDTPlatform` classes and
+`_arm64_platform_sleep_hook` at `0xfffffff007ae7238`, proving the real XNU
+definition was linked. SHA-256:
+`4e2823e2bfdaaa479e686ecb471b71d3e8203a02c8ad36d66d89ce7d09b06628`.
+
+This is the first SDM630 candidate linked through UniXNU's Make script with
+both platform archives and source corecrypto. It is not a prelinked driver
+collection or a boot image. The full UniXNU CLI, Amber board profile,
+prelink, ADT handoff, and handset boot remain unverified.
+
+## Earlier manual SDM630 link with ArmCpu
 
 A separate scratch final link force-loaded that `libArmCpu.a` alongside the
 profile's `libfirehose_kernel` and a temporary archive containing the null
@@ -815,17 +867,11 @@ symbol. The resulting 17,818,200-byte ARM64 Mach-O has `MH_EXECUTE`, an iOS
 symbols. Its SHA-256 is
 `b9746f576692a2785290ae383439892af5bea8bdfc520dfa3c2c0e803a1e33ce`.
 
-This verifies static symbol resolution and inclusion of the ArmCpu code in a
-host-linked kernel image. It does not show that the IOKit personality is
-prelinked or that the driver starts, handles timer PPIs correctly, or brings
-up Amber. The pinned UniXNU baseline already builds and force-loads this
-archive when `XNU_ARMCPU=1`; `profiles/arch/arm64/profile.toml` selects the
-component and its archive recipe. In a disposable checkout, the Amber
-machine-selection and component compile-record drafts applied together, and
-the regular component builder produced the audited archive above. The full
-patched `build-xnu-4k-baseline.sh` Make link has not yet been reproduced. The
-null sleep-hook definition was separately compiled but was not part of this
-manual link. The executable has not been run on the handset.
+That earlier manual link verifies static inclusion only. It used a separate
+null-hook archive and was superseded by the Make-built kernel above, which
+contains the compiled XNU hook definition. Neither link proves that an IOKit
+personality is prelinked, that the driver starts or handles timer PPIs, or
+that Amber boots. The executable has not been run on the handset.
 
 ## Progress estimate
 

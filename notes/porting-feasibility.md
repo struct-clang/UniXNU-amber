@@ -1016,6 +1016,22 @@ separate build identity, not evidence of a source difference. Byte-for-byte
 equality is therefore not a valid reproducibility test for this build as it
 stands.
 
+To make the run reproducible from this repository rather than `/private/tmp`,
+`pipeline/device` now holds the probe board and `pipeline/soc` the provisional
+SoC feed. The device board selects `machine_config = "SDM630"`, references the
+canonical patches in `drafts/` by relative path, and reaches the SoC feed
+through a relative local source in `feeds.toml`. The probe defconfig no longer
+links the scratch hook archive. A build from those committed inputs with
+`--out /private/tmp/amber-repo-out` resolved the same 63 patches and exited 0.
+It linked a 19,074,432-byte kernel (SHA-256
+`ea8a6637fa03f709cca0555b65c5e86f547541a14690dbff9114352bc1560249`) and
+produced a 51,916,800-byte prelink candidate (SHA-256
+`7d2f8cab0c47b20cf620c0a0f8093b61df8703f5eef986b5522305a56315f92c`) with the
+same 30 components, 69,294 bindings, 7 kernel interfaces, 119 extents, and
+260,779 preserved PC-relative encodings. The hash differs from the
+`/private/tmp` run for the embedded-path reason above. The feed is still a
+local, unpublished probe, not a standalone pinned shared SoC repository.
+
 The tool still reports `loadable = false`, `abi_qualified = false`,
 `runtime_qualified = false`, and `instruction_relocation_complete = false`, and
 the 30 components are the iPad donor's board drivers. This is a host-only

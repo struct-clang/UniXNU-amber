@@ -1,0 +1,20 @@
+schema_version = 2
+
+[board]
+name = "amber-sdm630-pipeline"
+soc = "SDM630"
+soc_source = "sdm630"
+os_profile = "ipados-17.7.11-21H461"
+example = false
+description = "Host-only SDM630 pipeline probe: machine selection, Amber draft patches, and the donor-kernelcache prelink. Not an Amber board."
+kit = "amber-probe"
+
+[components]
+include = ["ArmDTPlatform", "ArmCpu", "SoftwareAES", "XnuPrelink"]
+
+[kernel]
+machine_config = "SDM630"
+defconfig = "amber_probe_defconfig"
+config_fragments = ["arch:configs/common.config", "os:configs/ipados.config"]
+patch_series = ["arch:patches/xnu/series", "soc:patches/xnu/series", "os:patches/xnu/series", "device:patches/xnu/series"]
+archives = ["build-corecrypto-14.py", "build-corecrypto-14.py --namespace", "component:ArmDTPlatform", "component:ArmCpu", "component:SoftwareAES", "build-software-aes-bindings.py", "build-mockfs-fixture.py", "build-libpthread-kernel.py"]

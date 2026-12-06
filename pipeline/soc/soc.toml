@@ -1,0 +1,15 @@
+schema_version = 2
+
+[soc]
+name = "SDM630"
+description = "Host-only SDM630 XNU probe layer. Not a reviewed shared SoC source."
+source_repository = "Local Amber research (unpublished)"
+source_revision = "unpublished"
+
+[components]
+include = []
+
+[kernel]
+config_fragments = []
+patch_series = ["soc:patches/xnu/series"]
+archives = []

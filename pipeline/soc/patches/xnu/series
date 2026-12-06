@@ -1,0 +1,6 @@
+# SoC probe series. The canonical Amber patch stays in ../../../../drafts.
+# sheng-platform-power.patch is copied from UniXNU patches/xnu because the
+# generic boot-progress patch expects its guarded insertion as context; the
+# feature defaults off (XNU_SHENG_PMGR=0).
+../../../../drafts/amber-smp.patch
+sheng-platform-power.patch

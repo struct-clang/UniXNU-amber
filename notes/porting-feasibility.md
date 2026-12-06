@@ -113,26 +113,29 @@ integration requirements:
 
 | Source path | Verified behavior | Amber consequence |
 | --- | --- | --- |
-| UniXNU `ArmCpu` at the pinned UniXNU snapshot | The normal GIC ISR enables PPI 27 and routes INTID 27 to `rtclock_intr()`; the optional sleep wake loop also treats INTID 27 as the virtual timer. Sleep defaults off, but the normal timer handler is active. | Amber's live virtual timer is INTID 19. The current component would not enable or dispatch Amber's timer as the XNU clock interrupt. Adapt its enable mask and normal ISR dispatch to the Amber PPI before the first XNU boot; update the sleep path before enabling sleep. |
-| Pinned XNU `xnu-10063.141.1` (source commit `d8b80295118ef25ac3a784134bcf95cd8e88109f`), `pexpert/arm/pe_fiq.c` | Under `HAS_GIC_V3`, `pe_init_fiq()` looks up `/arm-io/gic`, expects four 64-bit `reg` cells, panics if the node is absent, and enables PPI 27 in Group 0. `PE_init_cpu()` calls it; CPU initialization calls `PE_init_cpu()`. | The Amber ADT draft exports the GIC only as `/arm-io/intc`, and Amber's live virtual timer is INTID 19. The SDM630 target must make early XNU accept the node name and use the Amber timer PPI, as well as enabling `HAS_GIC_V3`. |
+| UniXNU `ArmCpu` at the pinned UniXNU snapshot | The upstream normal GIC ISR enables PPI 27 and routes INTID 27 to `rtclock_intr()`; the optional sleep wake loop also uses 27. Sleep defaults off. The Amber adapter draft selects INTID 19 for SDM630 in both the enable mask and ISR. | The INTID 19 adapter now compiles into the SDM630 Make-built kernel. Runtime dispatch and the sleep path are still unverified; keep sleep disabled. |
+| Pinned XNU `xnu-10063.141.1` (source commit `d8b80295118ef25ac3a784134bcf95cd8e88109f`), `pexpert/arm/pe_fiq.c` | Under `HAS_GIC_V3`, `pe_init_fiq()` looks up `/arm-io/gic`, expects four 64-bit `reg` cells, panics if the node is absent, and configures/enables PPI 27 in Group 0. `PE_init_cpu()` calls it; CPU initialization calls `PE_init_cpu()`. | The Amber GIC patch adds `/arm-io/intc` fallback and uses the live timer INTID 19. The SDM630 build enables `HAS_GIC_V3`; the patch and target path are now host-built. |
 
 The later `ArmCpu::wakeRedistributor()` path writes `0xffffffff` to the local
 SGI/PPI `IGROUPR0`, assigning all local interrupts to Group 1, and its normal
-timer setup enables the selected PPI before enabling `ICC_IGRPEN1_EL1`. This
-provides a source-level Group 0-to-Group 1 transition after XNU's early FIQ
-setup. The transition order has not been observed on Amber, so the two stages
-still need runtime validation before relying on timer interrupts.
+timer setup enables the selected PPI before enabling `ICC_IGRPEN1_EL1`. The
+source-level path therefore moves timer handling from early Group 0 setup to
+the driver's normal Group 1 handler, but the transition has not been observed
+on Amber.
 
-The earlier successful XNU host link does not qualify either interface: its
-compile record selected `ARM64_BOARD_CONFIG_BCM2837`, whose board header does
-not set `HAS_GIC_V3`; the guarded GICv3 body was not exercised. The Amber
-machine target and its GICv3 configuration do not yet exist. UniXNU's generic
-ADT converter can emit differently named hardware nodes, but
-`ArmDTPlatform::createDeviceNubs()` publishes every `/arm-io` child. If using a
-`gic` alias, keep it as a register view without interrupt-controller
-properties and verify that it does not become a second interrupt provider.
-Alternatively, patch the pinned XNU lookup to accept `/arm-io/intc` and keep a
-single GIC node. Neither approach has been implemented or tested yet.
+A linked-object inspection caught and fixed a mask error in the first GIC
+patch draft. The inherited mask `0x81ffffff` leaves bit 19 set, which assigns
+INTID 19 to Group 1 even though `pe_init_fiq()` enables Group 0. The SDM630
+branch now writes `0x81f7ffff` before enabling bit 19. `pe_fiq.o` disassembly
+shows that exact mask and `1 << 19`; the ArmCpu archive's SDM630 branch selects
+19 in both its enable and dispatch paths. This establishes the intended static
+configuration, not interrupt delivery or group-transition behavior on the
+handset.
+
+`ArmDTPlatform::createDeviceNubs()` publishes every `/arm-io` child. The
+current Amber ADT uses a single `/arm-io/intc` node, and the patched early XNU
+lookup accepts that name; no duplicate `gic` alias is needed. Platform
+configuration and GIC MMIO behavior remain runtime questions.
 
 The timer tuple order and PPI range follow the Linux
 [ARM timer binding](https://github.com/torvalds/linux/blob/master/Documentation/devicetree/bindings/timer/arm%2Carch_timer.yaml)
@@ -140,26 +143,14 @@ and [GIC binding](https://github.com/torvalds/linux/blob/master/Documentation/de
 The binding's recommendation for PPI 27 on some platforms is not evidence that
 Amber uses 27; the live Amber FDT specifies PPI 3.
 
-The draft [`amber-xnu-gic-v3.patch`](../drafts/amber-xnu-gic-v3.patch)
-adds an `/arm-io/intc` fallback in the early XNU lookup and selects INTID 19
-for the GICv3 Group 0 timer on SDM630. The machine header draft now enables
-`HAS_GIC_V3`. The patch passes a dry-run against pinned XNU source
-`d8b80295118ef25ac3a784134bcf95cd8e88109f`; it has not been built. It also
-needs review against the later `ArmCpu` driver setup, which currently assigns
-its timer to Group 1.
-
-The draft [`amber-armcpu-virtual-timer.patch`](../drafts/amber-armcpu-virtual-timer.patch)
-selects INTID 19 when XNU builds with `ARM64_BOARD_CONFIG_SDM630`, retaining
-INTID 27 for existing machine targets. The pinned machine-selection draft
-selects the XNU machine config from the board. The component builder currently
-hardcodes the BCM2837 `IOPlatformExpert.cpo.json` path, so the separate
-[`unixnu-machine-component-record.patch`](../drafts/unixnu-machine-component-record.patch)
-selects that path from `UNIXNU_XNU_MACHINE_CONFIG`. The machine selector and
-component-builder patches pass `git apply --check` against the pinned UniXNU
-source revision. The timer patch passes `patch --dry-run -p1` against a clean
-copy of the pinned ArmCpu component checkout. None has been applied to the
-source checkout or built together; this remains integration validation, not a
-full Amber build.
+The drafts [`amber-xnu-gic-v3.patch`](../drafts/amber-xnu-gic-v3.patch) and
+[`amber-armcpu-virtual-timer.patch`](../drafts/amber-armcpu-virtual-timer.patch)
+pass dry-run checks against clean copies of the pinned XNU and ArmCpu source.
+They are represented in the disposable SDM630 source/component worktree and
+were included in the successful Make link recorded below. This integration
+build is separate from the regular UniXNU checkout: the machine selector and
+component-record changes remain drafts and the full `unixnu build` pipeline has
+not been run.
 
 ## SDM660 EDK2 reference limits
 
@@ -847,13 +838,17 @@ The resulting `mach.development.sdm630.unstripped` is a 19,186,544-byte
 arm64 Mach-O `MH_EXECUTE`, with iOS 17.0 `LC_BUILD_VERSION` and `__start` at
 `0xfffffff0073f8488`. `nm` finds the `ArmCpu` and `ArmDTPlatform` classes and
 `_arm64_platform_sleep_hook` at `0xfffffff007ae7238`, proving the real XNU
-definition was linked. SHA-256:
-`4e2823e2bfdaaa479e686ecb471b71d3e8203a02c8ad36d66d89ce7d09b06628`.
+definition was linked. The first linked version had SHA-256
+`4e2823e2bfdaaa479e686ecb471b71d3e8203a02c8ad36d66d89ce7d09b06628`; after
+correcting the Group 0 mask for Amber INTID 19, the rebuilt image has SHA-256
+`1a4ea65b5fdd98380d3262fd472404d30be9278c3c1061747fc00797b6a250dd`.
+`pe_fiq.o` disassembly in that build contains the corrected `0x81f7ffff` mask
+and INTID 19 enable. The ArmCpu component selects INTID 19 in its normal timer
+handler path. The Make build completed with exit 0.
 
-This is the first SDM630 candidate linked through UniXNU's Make script with
-both platform archives and source corecrypto. It is not a prelinked driver
-collection or a boot image. The full UniXNU CLI, Amber board profile,
-prelink, ADT handoff, and handset boot remain unverified.
+This is a host-linked kernel with static GIC/timer adaptations. It is not a
+prelinked driver collection or a boot image. The full UniXNU CLI, Amber board
+profile, prelink, ADT handoff, and handset boot remain unverified.
 
 ## Earlier manual SDM630 link with ArmCpu
 
@@ -873,6 +868,60 @@ contains the compiled XNU hook definition. Neither link proves that an IOKit
 personality is prelinked, that the driver starts or handles timer PPIs, or
 that Amber boots. The executable has not been run on the handset.
 
+## iPadOS donor kernelcache prelink candidate
+
+The pinned `ipados-17.7.11-21H461` profile names one donor kernelcache, and
+its required hash is now satisfied locally. The profile's restore image was
+read with HTTP range requests: only the ZIP directory and the 16,238,580-byte
+`kernelcache.release.ipad7` entry were fetched, and the entry is an Apple IM4P
+container. Stripping the IM4P wrapper left a 16,238,508-byte LZFSE payload;
+decompressing it produced a 46,415,872-byte arm64 kernelcache whose SHA-256 is
+`f18b4df865405f2a287b84977d7aca745e056d656d9fc9df1662970ce2969de7`, matching
+the profile `kernelcache_sha256`. The donor bytes remain outside Git.
+
+`kits/XnuPrelink/emit_prelink.py` was then run against the SDM630 Make-built
+native kernel (`1a4ea65b…a250dd`, 19,186,544 bytes) with the profile's exact
+`slide = -0x1000000`, all 31 `roots`, and
+`early_security_init = com.apple.driver.AppleMobileFileIntegrity=0xfffffff005ab4ae0`.
+The native kernel carries both required ABI markers,
+`_kalloc_sparse_prelink_index_version` and
+`_native_prelink_security_init_version`, so the run succeeded and emitted a
+52,031,488-byte `MH_EXECUTE` arm64 candidate with SHA-256
+`43e51ab9a510ee81b56b8c3edf9e3661174f9446b50b87d85fa42776bb1002d6`.
+
+The candidate retains the SDM630 kernel's `__start` at `0xfffffff0073f8488`,
+`ArmCpu`, `ArmDTPlatform`, and `_arm64_platform_sleep_hook`. It contains 30
+executable components plus one codeless personality bundle
+(`com.apple.iokit.IOHIDEventDriver`), all 7 kernel interfaces, 69,294 pointer
+bindings (42,532 to native kernel exports and 26,762 within components), and
+260,779 preserved PC-relative encodings. The emitted coalesced ranges are
+`__PRELINK_TEXT` `0xfffffff00427c000/0x6a4000`, `__PLK_TEXT_EXEC`
+`0xfffffff004920000/0x1380000`, `__PLK_DATA_CONST`
+`0xfffffff005ca0000/0x364000`, `__PRELINK_DATA`
+`0xfffffff006adc000/0x154000`, and `__PRELINK_INFO`
+`0xfffffff00832c000/0x76000`; the sparse index has 30 headers. The AMFI
+initializer was slid to `0xfffffff004ab4ae0`.
+
+An independent check of the report and image found every binding site inside
+a selected component extent, every binding target inside either a component
+extent or a native kernel segment, every component extent inside its
+coalesced range, and no overlapping extents or module entry points. This
+validates address binding and image assembly for this XNU revision and donor
+pairing. It does not validate execution.
+
+The tool deliberately reports `loadable = false`, `abi_qualified = false`,
+`instruction_relocation_complete = false`, and `runtime_qualified = false`,
+and leaves every component instruction byte unchanged; only the cache's
+listed pointer sites are rebound. It is an experimental candidate, not a
+qualified kernel. The 30 components are iPad7,1 board and platform drivers
+(`AppleARMPlatform`, `AppleARMWatchdogTimer`, `ApplePMGR`, `IODARTFamily`,
+`AppleM2ScalerCSCDriver`, `IOGPUFamily`, `apfs`, and others) whose device-tree
+and MMIO expectations are the donor's, not Amber's. The native kernel also
+still lacks an SDM630 SoC layer, and this run was invoked directly rather than
+through `unixnu build` or the machine-selection profile path. The candidate
+was not wrapped in a BootShim/DarwinBoot payload, written to a boot image, or
+run on the handset.
+
 ## Progress estimate
 
 About 80% of the pre-port investigation is complete. This is a rough estimate
@@ -883,11 +932,12 @@ candidate are established. The outstanding pre-port work is chiefly the
 runtime UEFI/HOB memory map (including the SMEM RAM partition table), ownership
 of the display gap before OS handoff, exact Android source provenance, and a
 sourced SDM630 layer. Host-side XNU porting has begun with an experimental
-machine target, CPU-start prototype, and host-only target kernel link, but a
-complete Amber platform layer, board profile and device verification remain
-outstanding. The 2026-12-05
-rooted check found no usable RAM-table data in SMEM debugfs; the early XNU GIC
-lookup and normal timer PPI mismatches are newly recorded first-boot blockers.
+machine target, CPU-start prototype, host-only target kernel link, and a
+donor-kernelcache prelink candidate, but a complete Amber platform layer,
+board profile and device verification remain outstanding. The 2026-12-05
+rooted check found no usable RAM-table data in SMEM debugfs. Host patches now
+address the early XNU GIC-node and timer-PPI mismatches, while on-device
+interrupt ownership and delivery remain first-boot blockers.
 The regular UniXNU machine-selection path, including the ArmCpu archive
 compile-record lookup, still selects BCM2837. The estimate covers research and
 scoping; it does not mean 80% of the kernel port has been implemented.

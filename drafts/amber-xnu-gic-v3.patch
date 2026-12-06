@@ -10,9 +10,15 @@
  		if (error != kSuccess) {
  			panic("%s: cannot find GIC node in DT", __func__);
  		}
-@@ -144,7 +144,11 @@
+@@ -144,7 +144,17 @@
  	// Configure timers and legacy FIQ to be group 0
++#if defined(SDM630)
++	// Amber uses INTID 19; clear its IGROUPR0 bit so the following Group 0
++	// enable actually routes the virtual timer through the early XNU handler.
++	gicr_write32(GICR_IGROUPR0, 0x81F7FFFF);
++#else
  	gicr_write32(GICR_IGROUPR0, 0x81FFFFFF);
++#endif
  
 -	// Enable PPI 27
 -	gicr_write32(GICR_ISENABLER0, (1 << 27));

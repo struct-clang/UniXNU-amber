@@ -556,14 +556,18 @@ nodes `arm,armv8`, so available evidence points to two four-core physical
 Affinity1 groups with one CPU implementation type.
 
 In this XNU build, `HAS_CLUSTER` is not enabled. The reset-vector patch must
-still retain Affinity1 to find each CPU's boot data. However, XNU's generic
-topology parser then groups by CPU cluster type, not physical Affinity1; with
-all cores `CLUSTER_TYPE_SMP`, `MAX_CPU_CLUSTERS=1` produces one logical
-scheduler cluster. Enabling `HAS_CLUSTER` solely to expose the two physical
-groups is not safe: pinned XNU also gates Apple-specific IPI targeting,
-cluster power and CPU override paths on that macro. Whether one XNU scheduler
-cluster is adequate for these two Qualcomm clusters remains open and requires
-review of the SDM630 interconnect/cache and power topology.
+still retain Affinity1 to find each CPU's boot data. XNU's generic topology
+parser otherwise groups by CPU cluster type, not physical Affinity1; with all
+cores `CLUSTER_TYPE_SMP`, `MAX_CPU_CLUSTERS=1` produces one logical scheduler
+cluster. Enabling `HAS_CLUSTER` solely to expose the two physical groups is not
+safe: pinned XNU also gates Apple-specific IPI targeting, cluster power and CPU
+override paths on that macro. The probe now takes the narrower route described
+under [Normal UniXNU pipeline with SDM630 selection](#normal-unixnu-pipeline-with-sdm630-selection):
+`MAX_CPU_CLUSTERS=2` and MPIDR Affinity1 for the parser's cluster id, without
+defining `HAS_CLUSTER`. That models two logical clusters and makes
+`ml_cpu_cache_sharing(2, …)` report four CPUs instead of eight. Whether this
+matches Qualcomm's interconnect, cache and power topology is still unverified
+on the phone.
 
 Android's live FDT identifies PSCI 1.0 via SMC. Its kernel log says PSCIv1.0
 was detected, standard PSCI v0.2 function IDs are used, and eight processors
@@ -608,30 +612,27 @@ revision, the inspected `head.S`, `proc.S`, and `smp.c` paths did not contain
 an SMPEN register write. This is a negative search in the 4.4.205 reference,
 not proof about the installed 4.4.206 kernel or Qualcomm firmware.
 
-The prototype patch is scoped by the temporary Amber SoC series, but its source
-changes still use the inherited BCM2837 machine block and `BCM2837` assembly
-define as a build carrier. It is not yet a proper SDM630 machine layer or a
-buildable Amber board profile. Move the changes into a pinned SDM630 XNU
-series, supply a genuine machine configuration, verify patch ordering against
-the OS boot progress patch, and link the platform hook without a null shim.
-Then verify PSCI `CPU_ON`, GIC redistributors and per-core entry on the phone.
-This is the first Amber-specific kernel code prototype; the complete Amber
-platform layer remains unimplemented.
+The prototype patch was originally scoped by a temporary Amber SoC series and
+used the inherited BCM2837 machine block and `BCM2837` assembly define as a
+build carrier. That carrier stage is superseded: the committed
+`drafts/amber-sdm630-machine.patch` adds a real `SDM630` machine configuration,
+and the repo-local `pipeline/device` and `pipeline/soc` feeds select it
+end-to-end. The host build links without a null shim because the machine patch
+provides `arm64_platform_sleep_hook`. The remaining work is not build
+selection but device evidence: PSCI `CPU_ON`, GIC redistributors and per-core
+entry on the phone.
 
-The host build record shows XNU assembly receives
+The host build record originally showed XNU assembly receiving
 `ARM64_BOARD_CONFIG_BCM2837` from `MACHINE_CONFIGS`; the generated
-`BCM2837.h` then defines the carrier macro used by `start.s`. In the pinned
-UniXNU checkout, `scripts/build-xnu-4k-baseline.sh` hardcodes that machine for
-header and kernel builds, object-directory names, and output filenames.
-`scripts/unixnu/kernel.py` also checks the BCM2837 compile-record path, and the
-iPadOS 17 profile names a BCM2837 native kernel path. A compiler flag cannot
-substitute for this selection because the build system does not propagate the
-previous ad-hoc macro to assembly. The next host milestone is to make the
-machine config a selected build input end-to-end, add an SDM630 XNU machine
-configuration with only sourced CPU/architecture facts, and rebuild the same
-prototype under that target. The build selection belongs in the pinned UniXNU
-build integration; SoC topology, DTSI, and hardware operations belong in the
-new pinned SDM630 shared layer. Neither integration is present yet.
+`BCM2837.h` then defined the carrier macro used by `start.s`, and the pinned
+`scripts/build-xnu-4k-baseline.sh` hardcoded that machine for headers, object
+directories and output names. The machine-selection and object-path drafts
+replace that path: `board.toml` sets `machine_config = "SDM630"`, the
+compile-record and archive helpers resolve `DEVELOPMENT_ARM64_SDM630`, and the
+normal pipeline links `mach.development.sdm630.unstripped.noctf`. SoC topology,
+DTSI and hardware operations still belong in the SDM630 layer; that layer is
+now version-controlled under `pipeline/soc` but remains a local, unpublished
+probe rather than a standalone pinned shared repository.
 
 ## Experimental SDM630 machine target
 

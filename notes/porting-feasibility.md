@@ -483,7 +483,7 @@ separate HOB-list dump remains unimplemented.
 | Exact active Android DTB/DTBO source | Active `boot_b` exactly matches the matching OTA image. Its embedded Amber FDT is confirmed; the live FDT changes only the splash `reg` size. `dtb_idx`/`dtbo_idx` remain empty. | Identify the UEFI/ABL fixup or overlay that changes that property; compare against the pre-handoff FDT if accessible. |
 | Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff; earlier ownership remains open. | Capture the runtime UEFI memory map/HOB before OS handoff; do not treat post-handoff classification as pre-handoff evidence. |
 | Runtime UEFI memory map/HOB | Android does not expose it (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). The active XBL embeds 14 static DDR-map rows, but also contains RAM-partition-table/SMEM code paths; neither the live table nor the runtime HOB/`GetMemoryMap()` has been captured. A root ADB check found `/sys/kernel/debug/smem/mem`, but it returns `SMEM_HEAP_INFO is NULL`; the version listing does not expose the RAM partition table. The opt-in DarwinBoot probe host-builds against pinned Mu_Basecore but has not run in firmware. | No supported table-content interface has been identified. Determine a supported non-persistent firmware launch path, then capture `GetMemoryMap()` before the probe exits and add a HOB dump if its pointer is available. |
-| XNU CPU startup | Make-built SDM630 kernel uses eight CPU slots and an Affinity1 reset path. Android reports all eight CPUs online across two four-core Affinity1 groups; PSCI 1.0 uses SMC, and Linux brings up all eight. `__start` and the ArmCpu secondary-start code are present in the image. UEFI handoff state, CPUECTLR_EL1.SMPEN state, EL1 write permission, and actual XNU startup are unverified. | Resolve XNU's topology model without enabling Apple-only `HAS_CLUSTER` paths; confirm EL3 SMPEN setup or EL1 access grant and safe per-core write; verify PSCI CPU_ON and secondary startup before using additional cores. |
+| XNU CPU startup | Make-built and pipeline SDM630 kernels use eight CPU slots and an Affinity1 reset path. Android reports all eight CPUs online across two four-core Affinity1 groups; PSCI 1.0 uses SMC, and Linux brings up all eight. The live FDT has two `l2-cache` nodes, one per group. The host probe now models two AFF1 clusters without `HAS_CLUSTER`; runtime scheduler and processor-set behavior is unverified. `__start` and the ArmCpu secondary-start code are present in the image. UEFI handoff state, CPUECTLR_EL1.SMPEN state, EL1 write permission, and actual XNU startup are unverified. | Confirm the two-cluster parser and processor-set creation on the phone; confirm EL3 SMPEN setup or EL1 access grant and safe per-core write; verify PSCI CPU_ON and secondary startup before using additional cores. |
 | Early XNU GIC and timer setup | The Make-built image contains the SDM630 GICv3 path, `ArmCpu`, `ArmDTPlatform`, and `arm64_platform_sleep_hook`. ADT structural prerequisites for the generic platform expert are provided by the existing converter. The legacy `pe_arm_map_interrupt_controller()` path still expects a `master` controller and MMIO timer; its failure return is ignored, but legacy timebase registration is skipped. | Determine whether the generic timer and ArmCpu path fully replace legacy `ml_init_timebase()` setup; confirm runtime platform configuration, GIC Group 0/Group 1 ownership, and PPI delivery before a device boot. |
 | Reproducible XNU host link | Both paths now complete. The Make path built SDM630 with ArmCpu, ArmDTPlatform, source corecrypto, and the local kernel SDK `libfirehose_kernel`; the regular `unixnu build kernel` path then selected `machine_config = "SDM630"` from a probe board, applied all 63 patches, built the archive set, linked the kernel, and ran the profile prelink. Both output identities are recorded below. | Retain the Make-built kernel as the reference and use the pipeline outputs; the remaining link work is an Amber board profile and a donor-free component set, not the build mechanism. |
 | Exact running kernel source revision | Binary identity is verified against the matching OTA: 4.4.206, `-Amber@aosp+`, 2020-07-23 build time, and Amber/SDM630 config. Closest public board-specific source remains Yandex `lineage-17.1` commit `612b7ce2` (4.4.205, `-lineageos`). The published [Yandex kernel source snapshot](https://github.com/yandex/YNDX000SB_kernel/commit/5af9ab2df5b6bad38e174501671d339e93f50232) dates to 2019-01-17 and its [Makefile](https://github.com/yandex/YNDX000SB_kernel/blob/5af9ab2df5b6bad38e174501671d339e93f50232/msm-4.4/Makefile) declares 4.4.78, so it is much older than the installed kernel. Exact source commit remains unknown. | Locate a verifiable source archive or build manifest for this exact package; until then treat the Lineage 4.4.205 branch as the closest reference, not its exact source. |
@@ -1031,6 +1031,27 @@ same 30 components, 69,294 bindings, 7 kernel interfaces, 119 extents, and
 260,779 preserved PC-relative encodings. The hash differs from the
 `/private/tmp` run for the embedded-path reason above. The feed is still a
 local, unpublished probe, not a standalone pinned shared SoC repository.
+
+The probe now also carries
+[`drafts/amber-sdm630-clusters.patch`](../drafts/amber-sdm630-clusters.patch).
+The saved live FDT supplies the cache topology directly: eight `cpu@` nodes in
+two four-core AFF1 groups (`0x0–0x3` and `0x100–0x103`), and exactly two
+`l2-cache` nodes with `cache-level = <2>`, each referenced by one group through
+`next-level-cache` (phandles `0x0f` and `0x05`). Without `HAS_CLUSTER`, the
+pinned parser sets `phys_cluster_id = (cpu->cluster_type == CLUSTER_TYPE_P)`,
+so every SMP CPU lands in cluster 0; with `MAX_CPU_CLUSTERS = 1`,
+`ml_cpu_cache_sharing(2, ...)` then reports all eight CPUs as sharing one L2.
+The draft sets `MAX_CPU_CLUSTERS = 2` and lets the parser use MPIDR AFF1 for
+the cluster id, per-cluster maximum core id, and the cluster-offset table,
+without defining `HAS_CLUSTER` or enabling the Apple cluster-power paths. The
+repo pipeline applied 64 patches and linked a 19,074,544-byte kernel (SHA-256
+`41e7699daba56046a77712ce3f61e177aae180da16f298dd754e1537fdb90e1b`); its
+prelink candidate is 51,916,800 bytes (SHA-256
+`3e70e45286a5e483fc092d91c397d2ce0820db5ca0690dc3a8c94d4aa413bb0c`) with the
+same component and binding counts. `machine_routines.o` contains the AFF1
+extraction and `cluster_offsets` relocations. This is compile evidence only:
+scheduler, processor-set, cache-flush and cluster-power behavior on Amber are
+unverified, and the two-cluster choice still needs device evidence.
 
 The tool still reports `loadable = false`, `abi_qualified = false`,
 `runtime_qualified = false`, and `instruction_relocation_complete = false`, and

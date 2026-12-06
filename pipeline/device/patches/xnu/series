@@ -1,4 +1,5 @@
 # Device probe series. The canonical patches stay in ../../../../drafts so the
 # notes, this series, and the build all use one copy.
 ../../../../drafts/amber-sdm630-machine.patch
+../../../../drafts/amber-sdm630-clusters.patch
 ../../../../drafts/amber-xnu-gic-v3.patch

@@ -37,10 +37,13 @@ number or account data is recorded here.
    through the machine-selection and object-path drafts, including the ArmCpu
    archive's machine-specific compile-record lookup. The disposable Make build
    contains the INTID 19 adapter and corrected early Group 0 mask, but no
-   interrupt has been observed. Next, publish the feed as its own pinned
-   repository, resolve the one-scheduler-cluster topology, establish SMPEN
-   access before enabling caches, integrate a complete board/profile path, and
-   keep sleep disabled until its wake path is implemented.
+   interrupt has been observed. A two-cluster draft now models the live FDT's
+   two four-core AFF1 groups and two L2 nodes without enabling `HAS_CLUSTER`,
+   but the scheduler and processor-set behavior is unverified. Next, publish
+   the feed as its own pinned repository, validate the two-cluster topology on
+   the phone, establish SMPEN access before enabling caches, integrate a
+   complete board/profile path, and keep sleep disabled until its wake path is
+   implemented.
 2. Replace the donor prelink components with an Amber-viable driver path. The
    pinned iPadOS 17.7.11 kernelcache matches its profile hash and the profile
    prelink parameters now assemble through `unixnu build`, but its 30 components

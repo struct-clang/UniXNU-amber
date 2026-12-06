@@ -137,6 +137,14 @@ current Amber ADT uses a single `/arm-io/intc` node, and the patched early XNU
 lookup accepts that name; no duplicate `gic` alias is needed. Platform
 configuration and GIC MMIO behavior remain runtime questions.
 
+The live GICv3 node places GICR at `0x17b00000` with size `0x100000`, and the
+binding's `redistributor-stride` is `0x20000`. Eight frames of `0x20000`
+exactly fill `0x100000`, one per CPU. `find_gicr_pe_base()` walks frames by
+`GICR_PE_SIZE = 0x20000`, reads `GICR_TYPER`, and matches the top affinity bits
+against MPIDR AFF1|AFF0, so `0x0–0x3` and `0x100–0x103` each map to a frame.
+That is a source/FDT geometry check only: the redistributors' actual affinity
+values, `GICR_WAKER` state, and PPI configuration are unverified on the phone.
+
 The timer tuple order and PPI range follow the Linux
 [ARM timer binding](https://github.com/torvalds/linux/blob/master/Documentation/devicetree/bindings/timer/arm%2Carch_timer.yaml)
 and [GIC binding](https://github.com/torvalds/linux/blob/master/Documentation/devicetree/bindings/interrupt-controller/arm%2Cgic.yaml).
@@ -147,10 +155,12 @@ The drafts [`amber-xnu-gic-v3.patch`](../drafts/amber-xnu-gic-v3.patch) and
 [`amber-armcpu-virtual-timer.patch`](../drafts/amber-armcpu-virtual-timer.patch)
 pass dry-run checks against clean copies of the pinned XNU and ArmCpu source.
 They are represented in the disposable SDM630 source/component worktree and
-were included in the successful Make link recorded below. This integration
-build is separate from the regular UniXNU checkout: the machine selector and
-component-record changes remain drafts and the full `unixnu build` pipeline has
-not been run.
+were included in the successful Make link recorded below. They are also part of
+the repo-local `pipeline/` series, which now runs the full `unixnu build
+kernel` pipeline; see
+[Normal UniXNU pipeline with SDM630 selection](#normal-unixnu-pipeline-with-sdm630-selection).
+That pipeline result is still host-only and does not establish interrupt
+delivery on Amber.
 
 ## SDM660 EDK2 reference limits
 

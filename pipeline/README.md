@@ -15,9 +15,29 @@ files reference them with relative paths, so there is one copy of each patch.
 insertion as context. Its feature is off (`XNU_SHENG_PMGR=0`); it is not an
 Amber power implementation.
 
+## Tooling prerequisite
+
+The device feed only works with a UniXNU checkout whose driver understands a
+per-board `machine_config`. Apply these three drafts to the pinned checkout
+(`1377404`) before running the build:
+
+```sh
+git apply /path/to/UniXNU-amber/drafts/unixnu-machine-config-selection.patch
+git apply /path/to/UniXNU-amber/drafts/unixnu-machine-component-record.patch
+git apply /path/to/UniXNU-amber/drafts/unixnu-machine-object-paths.patch
+```
+
+The patches touch `scripts/build-xnu-4k-baseline.sh`, `scripts/unixnu/kernel.py`,
+the archive helpers, `scripts/xnu_symbols.py`, the new `scripts/xnu_objects.py`,
+and the four OS profile files. Applying them in that order to a pristine
+`1377404` checkout reproduces the driver used for the recorded build; the only
+difference from that working copy is an unused `import os`. The patches are not
+applied automatically, so a plain UniXNU checkout will reject
+`machine_config = "SDM630"` or resolve the wrong object directory.
+
 ## Build
 
-From the pinned UniXNU checkout:
+From the pinned, patched UniXNU checkout:
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer

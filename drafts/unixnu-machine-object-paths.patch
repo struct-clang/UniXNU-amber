@@ -1,0 +1,118 @@
+--- a/scripts/xnu_symbols.py
++++ b/scripts/xnu_symbols.py
+@@ -2,7 +2,7 @@
+ import subprocess
+ from pathlib import Path
+ 
+-OBJ = 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837'
++from xnu_objects import object_dir
+ 
+ 
+ def defined_names(paths, global_only):
+@@ -20,10 +20,11 @@
+     (link.filelist, written by every kernel pass before it links). A kernel linked with the archives of this tree would
+     contain their own names, so it is not used."""
+     root = Path(root)
++    objects_dir = object_dir(root)
+     checkpoint = root / 'build/xnu/checkpoints/native-4k-user-abi/kernel.macho'
+     if checkpoint.is_file():
+         return defined_names([checkpoint], global_only)
+-    filelist = root / OBJ / 'link.filelist'
++    filelist = objects_dir / 'link.filelist'
+     if not filelist.is_file():
+         raise SystemExit('No XNU symbol names: run a kernel pass first (it writes link.filelist)')
+     # A pass whose compile failed leaves its filelist naming objects it did not produce; the next pass rebuilds them and its
+@@ -31,7 +32,7 @@
+     objects = [line.strip() for line in filelist.read_text().splitlines() if line.strip()]
+     names = defined_names([path for path in objects if Path(path).is_file()], global_only)
+     # The link also exports aliases (all-alias.exp: "_real _alias") that no object defines under that name.
+-    aliases = root / OBJ / 'all-alias.exp'
++    aliases = objects_dir / 'all-alias.exp'
+     if aliases.is_file():
+         names |= {word for line in aliases.read_text().splitlines() for word in line.split() if word.startswith('_')}
+     return names
+--- a/scripts/build-arm-driver.py
++++ b/scripts/build-arm-driver.py
+@@ -8,6 +8,7 @@
+ import sys
+ 
+ from kernel_target import ARCH, TRIPLE, check_object
++from xnu_objects import object_dir
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ parser = argparse.ArgumentParser(description=__doc__)
+@@ -38,7 +39,7 @@
+ if args.negative_verified_block and not args.verified_root:
+     parser.error('The isolated input fault requires verified block mode')
+ component = args.component
+-recipe = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo.json'
++recipe = object_dir(ROOT) / 'iokit/DEVELOPMENT/IOPlatformExpert.cpo.json'
+ record = json.loads(recipe.read_text().strip().rstrip(','))
+ directory = 'GopFramebuffer' if runtime in ('NativeLegacyDisplay', 'NativeGOPPresenter') else 'AdrenoMetal' if runtime in ('NativeOfflineGPU', 'NativeOfflineAccelerator', 'NativeIOGPUProviderProbe') else identifier
+ filename = next((name for name in metadata.get('source_files', []) if name.endswith('.cpp')), runtime + '.cpp')
+--- a/scripts/build-mockfs-fixture.py
++++ b/scripts/build-mockfs-fixture.py
+@@ -5,9 +5,10 @@
+ import subprocess
+ 
+ from kernel_target import check_object
++from xnu_objects import object_dir
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+-recipe = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/vfs_conf.o.json'
++recipe = object_dir(ROOT) / 'bsd/DEVELOPMENT/vfs_conf.o.json'
+ record = json.loads(recipe.read_text().strip().rstrip(','))
+ out = ROOT / 'build/mockfs-fixture'
+ out.mkdir(parents=True, exist_ok=True)
+--- a/scripts/build-libpthread-kernel.py
++++ b/scripts/build-libpthread-kernel.py
+@@ -10,6 +10,7 @@
+ ROOT = Path(__file__).resolve().parents[1]
+ sys.path.insert(0, str(ROOT / 'scripts'))
+ from kernel_target import TRIPLE, check_object
++from xnu_objects import object_dir
+ from xnu_symbols import kernel_names
+ SOURCE = ROOT / 'refer/libpthread'
+ # The OS profile pins the source; without it, the Darwin 23 revision.
+@@ -30,7 +31,7 @@
+ SOURCE = WORK
+ OUT = ROOT / 'build/libpthread-kernel'
+ OUT.mkdir(parents=True, exist_ok=True)
+-recipe = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/prng_random.o.json'
++recipe = object_dir(ROOT) / 'osfmk/DEVELOPMENT/prng_random.o.json'
+ record = json.loads(recipe.read_text().strip().rstrip(','))
+ sdk = subprocess.check_output(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], text=True).strip()
+ 
+--- /dev/null
++++ b/scripts/xnu_objects.py
+@@ -0,0 +1,30 @@
++"""Object paths of the selected XNU machine configuration.
++
++The kernel build exports UNIXNU_XNU_MACHINE_CONFIG; archive builders inherit it
++through the driver environment. BCM2837 remains the default, so a script that
++runs outside a machine-selected build keeps its original paths.
++"""
++import os
++from pathlib import Path
++
++DEFAULT_MACHINE = 'BCM2837'
++
++
++def machine():
++    return os.environ.get('UNIXNU_XNU_MACHINE_CONFIG', DEFAULT_MACHINE)
++
++
++def obj_config():
++    return f'DEVELOPMENT_ARM64_{machine()}'
++
++
++def kernel_name():
++    return f'mach.development.{machine().lower()}'
++
++
++def object_dir(root):
++    return Path(root) / 'build/xnu/ios-obj' / obj_config()
++
++
++def kernel_path(root, suffix='.unstripped'):
++    return object_dir(root) / (kernel_name() + suffix)

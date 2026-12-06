@@ -918,9 +918,77 @@ qualified kernel. The 30 components are iPad7,1 board and platform drivers
 `AppleM2ScalerCSCDriver`, `IOGPUFamily`, `apfs`, and others) whose device-tree
 and MMIO expectations are the donor's, not Amber's. The native kernel also
 still lacks an SDM630 SoC layer, and this run was invoked directly rather than
-through `unixnu build` or the machine-selection profile path. The candidate
-was not wrapped in a BootShim/DarwinBoot payload, written to a boot image, or
-run on the handset.
+through `unixnu build` or the machine-selection profile path; the later
+normal-pipeline run with the same profile parameters is recorded below. The
+candidate was not wrapped in a BootShim/DarwinBoot payload, written to a boot
+image, or run on the handset.
+
+## Normal UniXNU pipeline with SDM630 selection
+
+A disposable UniXNU worktree (`/private/tmp/amber-unixnu-patchcheck`) carrying
+`drafts/unixnu-machine-config-selection.patch`,
+`drafts/unixnu-machine-component-record.patch`, and the new
+`drafts/unixnu-machine-object-paths.patch` was driven through `unixnu build
+kernel` under Python 3.12 against a probe device at
+`/private/tmp/amber-sdm630-pipeline`. The probe board selects
+`machine_config = "SDM630"`, keeps the existing `amber_probe_defconfig`, and
+adds a device patch series with `amber-sdm630-machine.patch` and
+`amber-xnu-gic-v3.patch`; the local SoC feed supplies `amber-smp.patch` and
+`sheng-platform-power.patch`. The driver resolved 63 patches from the arch,
+SoC, OS, and device series and applied all of them to XNU `d8b8029…`. The
+prepared source contains `ARM64_BOARD_CONFIG_SDM630`, `MAX_CPUS 8`, and the
+`/arm-io/intc` fallback.
+
+Two host prerequisites were required and are environmental, not kernel
+changes. `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` is needed
+because the default `xcode-select` points at CommandLineTools, which lacks
+`migcom` and `iig`. The driver and archive builders must also run on Python
+3.11 or newer; the system `python3` (3.9) has no `tomllib`.
+
+The new object-path draft adds `scripts/xnu_objects.py` and makes
+`build-arm-driver.py`, `xnu_symbols.py`, `build-mockfs-fixture.py`, and
+`build-libpthread-kernel.py` resolve `DEVELOPMENT_ARM64_{machine}` from
+`UNIXNU_XNU_MACHINE_CONFIG`. Before this change the corecrypto builder aborted
+with "No XNU symbol names", because the machine-selected tree never writes the
+hardcoded BCM2837 path.
+
+The command exited 0. It built the archive set (corecrypto and namespaced
+corecrypto, ArmCpu, ArmDTPlatform, SoftwareAES, AES bindings, mockfs, pthread),
+linked `mach.development.sdm630.unstripped.noctf` (19,091,704 bytes, SHA-256
+`9a92ee916a1852c07c1c5e0dad8f20c66adb1588acaa1525e8850d5fe20eaa7c`, `__start`
+at `0xfffffff0073f0488`), and ran the profile prelink against the pinned
+`f18b4d…2969de7` kernelcache. The result is a 51,937,280-byte arm64
+`MH_EXECUTE` at
+`out/amber-sdm630-pipeline/ipados-17.7.11-21H461/amber_probe/kernel/kernel.macho`
+with SHA-256 `7b96d0e0a67365bd98d7b0b02dc61084229d16fd19e2240996f3ff09269eea5a`.
+The output differs from the direct Make-build candidate because the pipeline
+also links the SoftwareAES, mockfs, and pthread archives that the manual Make
+invocation did not include.
+
+The generated report names the pipeline kernel as `native_sha256`, so the
+prelink consumed the machine-selected binary. It contains the same 30
+executable components plus codeless `IOHIDEventDriver`, 7 kernel interfaces,
+69,294 bindings (42,532 kernel, 26,762 component), and 260,779 preserved
+PC-relative encodings as the direct run. An independent check confirmed all
+119 extents lie inside the coalesced segments with no overlaps, every binding
+site is inside a component extent, every binding target is inside a component
+extent or a native segment, and every module entrypoint is inside an extent.
+The AMFI early-security initializer is slid to `0xfffffff004ab4ae0`.
+
+The native kernel header declares zero-size placeholders for `__PRELINK_TEXT`
+(0xfffffff004004000), `__PRELINK_INFO`, `__PLK_TEXT_EXEC`, `__PRELINK_DATA`, and
+`__PLK_DATA_CONST`. The candidate replaces them with the emitted ranges
+(`__PRELINK_TEXT` 0xfffffff00427c000, `__PLK_TEXT_EXEC` 0xfffffff004920000,
+`__PLK_DATA_CONST` 0xfffffff005ca0000, `__PRELINK_DATA` 0xfffffff006adc000,
+`__PRELINK_INFO` 0xfffffff008314000), matching the earlier finding that the
+runtime reads these ranges from its own Mach-O header. This is a static check
+only.
+
+The tool still reports `loadable = false`, `abi_qualified = false`,
+`runtime_qualified = false`, and `instruction_relocation_complete = false`, and
+the 30 components are the iPad donor's board drivers. This is a host-only
+pipeline/build result. It does not prove an Amber SoC layer, storage, display,
+interrupt delivery, or handset boot, and no image was written or run.
 
 ## Progress estimate
 
@@ -932,15 +1000,15 @@ candidate are established. The outstanding pre-port work is chiefly the
 runtime UEFI/HOB memory map (including the SMEM RAM partition table), ownership
 of the display gap before OS handoff, exact Android source provenance, and a
 sourced SDM630 layer. Host-side XNU porting has begun with an experimental
-machine target, CPU-start prototype, host-only target kernel link, and a
-donor-kernelcache prelink candidate, but a complete Amber platform layer,
-board profile and device verification remain outstanding. The 2026-12-05
-rooted check found no usable RAM-table data in SMEM debugfs. Host patches now
-address the early XNU GIC-node and timer-PPI mismatches, while on-device
-interrupt ownership and delivery remain first-boot blockers.
-The regular UniXNU machine-selection path, including the ArmCpu archive
-compile-record lookup, still selects BCM2837. The estimate covers research and
-scoping; it does not mean 80% of the kernel port has been implemented.
+machine target, CPU-start prototype, host-only target kernel links, and
+donor-kernelcache prelink candidates, and the regular UniXNU driver now builds
+and prelinks the SDM630 machine selected from a board file. A complete Amber
+platform layer, board profile and device verification remain outstanding. The
+2026-12-05 rooted check found no usable RAM-table data in SMEM debugfs. Host
+patches now address the early XNU GIC-node and timer-PPI mismatches, while
+on-device interrupt ownership and delivery remain first-boot blockers. The
+estimate covers research and scoping; it does not mean 80% of the kernel port
+has been implemented.
 
 Raw vendor firmware and full device-tree dumps remain outside Git and the
 tracker. Keep observations, hypotheses and unknowns separate in every new

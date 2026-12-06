@@ -659,8 +659,9 @@ claimed. No PSCI, GIC, interrupt, timer, memory, platform-power or UEFI
 handoff implementation is included. The artifact has not been prelinked or
 booted. The draft patch applies after
 [`amber-smp.patch`](../drafts/amber-smp.patch) to the current pinned source
-patch baseline, but the normal UniXNU driver cannot select it yet: the pinned
-build script and profile still hardcode the BCM2837 target and output paths.
+patch baseline, but the normal UniXNU driver could not select it at that
+revision: the pinned build script and profile still hardcoded the BCM2837
+target and output paths.
 
 Inspection of the pinned UniXNU checkout narrows that integration work. In
 `scripts/build-xnu-4k-baseline.sh`, `MACHINE_CONFIGS=BCM2837` is fixed in both
@@ -684,10 +685,14 @@ the XNU driver's environment, derives the compile-record and object paths,
 and parameterizes all four OS-profile kernel paths. The two XNU build passes,
 header cache marker, and machine-specific header object directories follow the
 same selection. The patch applies to a clean copy of that UniXNU revision;
-`bash -n` and Python syntax parsing pass. It has not been applied to the
-UniXNU checkout or exercised through the complete driver/build pipeline. The
-normal pipeline therefore remains BCM2837-only until this integration is
-adopted and an Amber board sets `machine_config = "SDM630"`.
+`bash -n` and Python syntax parsing pass. It was later applied in a disposable
+worktree together with the component-record and object-path drafts, and a probe
+board selected `machine_config = "SDM630"`. That run applied all 63 XNU
+patches, built the archive set, linked the machine-target kernel, and ran the
+profile prelink; the commands and hashes are in
+[Normal UniXNU pipeline with SDM630 selection](#normal-unixnu-pipeline-with-sdm630-selection).
+The change is still a draft against the pinned revision rather than an adopted
+upstream change, so an unpatched checkout remains BCM2837-only.
 
 The current connected-device check was read-only. It confirmed the live FDT
 PSCI SMC interface, two Linux four-core groups, eight online CPUs, and the
@@ -991,6 +996,25 @@ zero, so the null sleep policy survives the machine selection, and the
 build, so no cache-coherency register write is emitted. The `__start` word is
 the expected XNU prologue. These are header and object checks; no context
 register was read and no CPU was started.
+
+The probe defconfig also listed `CONFIG_XNU_EXTRA_LD_ARCHIVES` pointing at a
+scratch `libAmberBootDefaults.a` that defined the same null hook. A second
+probe, `amber-sdm630-clean`, removed that line and built and prelinked
+successfully. The resulting 19,085,952-byte kernel (SHA-256
+`79ab45677da0b05f9c87bb74168e9ea483085f019dc7443c506cdf2fe3d92e7f`) still
+contains `_arm64_platform_sleep_hook` at `0xfffffff007ab7238`, so the
+`arm_init.c` definition from `amber-sdm630-machine.patch` is the actual
+provider and the scratch archive was inert. Its prelink candidate is
+51,929,088 bytes with SHA-256
+`34ba58530ae85da473888733d1e7d85c30ce92011d1ca5e43671d6eff8075ae6`.
+
+The two builds are not byte-identical even though the code and data segment
+sizes and the 67,657 symbol names match: the kernel embeds the absolute build
+tree path in `__FILE__` strings and a build timestamp in the version string, so
+symbol addresses shift and `__LINKEDIT` changes size. The clean hash is a
+separate build identity, not evidence of a source difference. Byte-for-byte
+equality is therefore not a valid reproducibility test for this build as it
+stands.
 
 The tool still reports `loadable = false`, `abi_qualified = false`,
 `runtime_qualified = false`, and `instruction_relocation_complete = false`, and

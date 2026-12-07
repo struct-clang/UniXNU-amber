@@ -359,16 +359,33 @@ layout and agrees with the Yandex base DTS and XBL reservation. It does not
 identify the tree loaded by the current Android 10 system, and the candidates
 were parsed in memory rather than saved as vendor files.
 
+The active `abl_b` partition is a signed 32-bit ARM ELF whose payload is a
+UEFI firmware volume. It decompresses (EDK2 LZMA) to an AArch64
+`QcomModulePkg/Application/LinuxLoader` debug build. Its
+`ShutdownUefiBootServices` routine calls `gBS->GetMemoryMap` and
+`gBS->ExitBootServices`, asserts on a non-null HOB list, and locates an
+`EFI_RAMPARTITION_PROTOCOL`; it also prints `Memory Base Address`,
+`Kernel Load Address`, `Ramdisk Load Address`, and `Device Tree Load Address`.
+This establishes that the stock chain is XBL -> embedded UEFI DXE ->
+`LinuxLoader`, and that a pre-handoff `GetMemoryMap()` exists. It does not
+provide the runtime descriptor list. Details and hashes are in
+[`amber-device.md`](amber-device.md#abl-and-xbl-uefi-structure-host-only-analysis-2026-12-07).
+
 The active `xbl_b` image also yields the full 14-row `[MemoryMap]` table,
 recorded in [`amber-device.md`](amber-device.md#local-stock-firmware-package-inspection).
-It is the XBL build's configured handoff input, not the runtime HOB. The table
-reserves the 36 MiB display interval, a 3 MiB `UEFI FD` at `0x9fc00000`, and a
-148 MiB DXE heap at `0x94000000`, but it does not list the live
-modem/ADSP/pil/buffer nodes, and the ADSP node's `0x92a00000/0x01e00000`
-overlaps the first 8 MiB of that DXE heap. That overlap is direct evidence that
-later stages re-carve the XBL map; it must not be treated as the final
-pre-handoff layout. The live device tree reports RAM banks
-`0x80000000/0x80000000` and `0x100000000/0x7e4c0000` (base/size). Its WLAN
+It is the `uefiplat.cfg` file embedded in the XBL UEFI firmware volume, not a
+runtime HOB. Its `MemoryType` column gives the configured post-handoff intent:
+`DXE Heap` is `Conv` (free), `FV Region`/`UEFI FD`/`SEC Heap`/`CPU Vectors`/
+`MMU PageTables`/`UEFI Stack` are `BsData` (freed at `ExitBootServices`),
+`Kernel`/`SMEM`/`ABOOT FV` are `Reserv`, `Display Reserved` is `LdData`, and
+`DBI Dump`/`Log Buffer`/`Info Blk` are `RtData`. The table reserves the 36 MiB
+display interval, a 3 MiB `UEFI FD` at `0x9fc00000`, and a 148 MiB DXE heap at
+`0x94000000`, but it does not list the live modem/ADSP/pil/buffer nodes, and
+the ADSP node's `0x92a00000/0x01e00000` overlaps the first 8 MiB of that DXE
+heap. That overlap is direct evidence that later stages re-carve the XBL map;
+it must not be treated as the final pre-handoff layout. The live device tree
+reports RAM banks `0x80000000/0x80000000` and `0x100000000/0x7e4c0000`
+(base/size). Its WLAN
 guard/MSA regions occupy `0x85600000–0x857fffff`, and
 `removed_region0@85800000` follows exactly at the end of the XBL kernel range.
 The live modem, ADSP, pil-MBA and buffer reservations run consecutively from
@@ -400,10 +417,15 @@ named reserved-memory node. Android reports it as System RAM after handoff;
 that does not establish ownership during the earlier UEFI/ABL handoff.
 
 The kernel exposes `/sys/firmware/fdt` but no `/sys/firmware/efi` memory-map
-directory, so no runtime UEFI memory map/HOB was available to compare.
-Android reports 3,830,440 kB total memory and 163,840 kB CMA. Keep XBL values
-as candidates until the runtime UEFI memory map and exact reservation ownership
-are established; do not use them as final board constants. See the
+directory, so no runtime UEFI memory map/HOB was available to compare. The
+configured pre-handoff map is nevertheless now sourced: `uefiplat.cfg` defines
+each DDR region's base, size and post-handoff `MemoryType`, and the active
+`xbl_b` embeds the UEFI DXE core at `0x9fc00000`. What remains unknown is the
+runtime DXE allocation set, the SMEM RAM partition table's final effect, and
+the exact `GetMemoryMap()` descriptor list. Android reports 3,830,440 kB total
+memory and 163,840 kB CMA. Keep the configured values as board candidates
+until a runtime capture confirms them; do not use them as final board
+constants. See the
 [Yandex SDM630 base DTS](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/lineage-17.1/arch/arm/boot/dts/qcom/sdm630.dtsi#L408-L415).
 The package also contains `YandexPhone1` identity strings and an `8710` build
 path, broadly consistent with the phone's earlier fastboot version `8710-01`.
@@ -517,14 +539,14 @@ separate HOB-list dump remains unimplemented.
 | Item | Status | Next concrete step |
 | --- | --- | --- |
 | Exact active Android DTB/DTBO source | Active `boot_b` exactly matches the matching OTA image. Its embedded Amber FDT is confirmed; the live FDT changes only the splash `reg` size. `dtb_idx`/`dtbo_idx` remain empty. | Identify the UEFI/ABL fixup or overlay that changes that property; compare against the pre-handoff FDT if accessible. |
-| Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff; earlier ownership remains open. | Capture the runtime UEFI memory map/HOB before OS handoff; do not treat post-handoff classification as pre-handoff evidence. |
-| Runtime UEFI memory map/HOB | Android does not expose it (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). The active XBL embeds 14 static DDR-map rows, but also contains RAM-partition-table/SMEM code paths; neither the live table nor the runtime HOB/`GetMemoryMap()` has been captured. A root ADB check found `/sys/kernel/debug/smem/mem`, but it returns `SMEM_HEAP_INFO is NULL`; the version listing does not expose the RAM partition table. The opt-in DarwinBoot probe host-builds against pinned Mu_Basecore but has not run in firmware. A 2026-12-06 pstore/memblock capture explains the post-handoff CMA and venus ranges, but still does not expose the pre-handoff descriptors. The `logfs` partition is an empty FAT12 volume, `logdump` is zero-filled, and `smem_log` carries modem QCSI/QCCI traffic; none supplies the pre-handoff map. | No supported table-content interface has been identified. Determine a supported non-persistent firmware launch path, then capture `GetMemoryMap()` before the probe exits and add a HOB dump if its pointer is available. |
+| Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff. `uefiplat.cfg` marks the whole 36 MiB display span `LdData`, so the configured pre-handoff owner is the display reservation; the stage that shortened the live splash node is unknown. | Capture the runtime `GetMemoryMap()` and the pre-handoff FDT to see whether the gap was still display-reserved or already freed; do not treat post-handoff classification as pre-handoff evidence. |
+| Runtime UEFI memory map/HOB | Android does not expose it (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). The configured map is now sourced from `uefiplat.cfg` in the XBL UEFI volume: 14 DDR regions with `Conv`/`Reserv`/`BsData`/`LdData`/`RtData` types, plus the MMIO register map. The active `abl_b` is a UEFI `LinuxLoader` debug build that calls `GetMemoryMap`/`ExitBootServices`, asserts on a HOB list, and locates `EFI_RAMPARTITION_PROTOCOL`; `xbl_b` embeds the `0x9fc00000` DXE core. The runtime DXE allocations, the SMEM RAM partition table's final effect, and the actual descriptor list are still uncaptured. A root ADB check found `/sys/kernel/debug/smem/mem`, but it returns `SMEM_HEAP_INFO is NULL`; the `logfs` partition is an empty FAT12 volume, `logdump` is zero-filled, and `smem_log` carries modem QCSI/QCCI traffic. The opt-in DarwinBoot probe host-builds against pinned Mu_Basecore but has not run in firmware. | Capture `GetMemoryMap()` and the HOB list before `ExitBootServices` via a supported non-persistent launch; add a HOB dump if its pointer is available. |
 | XNU CPU startup | Make-built and pipeline SDM630 kernels use eight CPU slots and an Affinity1 reset path. Android reports all eight CPUs online across two four-core Affinity1 groups; PSCI 1.0 uses SMC, and Linux brings up all eight. The live FDT has two `l2-cache` nodes, one per group. The host probe now models two AFF1 clusters without `HAS_CLUSTER`, which also gives the exception-entry `cluster_offsets` table a correct AFF1 index; runtime scheduler and processor-set behavior is unverified. `__start` and the ArmCpu secondary-start code are present in the image. UEFI handoff state, CPUECTLR_EL1.SMPEN state, EL1 write permission, and actual XNU startup are unverified. | Confirm the two-cluster parser and processor-set creation on the phone; confirm EL3 SMPEN setup or EL1 access grant and safe per-core write; verify PSCI CPU_ON and secondary startup before using additional cores. |
 | Early XNU GIC and timer setup | The Make-built image contains the SDM630 GICv3 path, `ArmCpu`, `ArmDTPlatform`, and `arm64_platform_sleep_hook`. ADT structural prerequisites for the generic platform expert are provided by the existing converter. The legacy `pe_arm_map_interrupt_controller()` path still expects a `master` controller and MMIO timer; its failure return is ignored, but legacy timebase registration is skipped. | Determine whether the generic timer and ArmCpu path fully replace legacy `ml_init_timebase()` setup; confirm runtime platform configuration, GIC Group 0/Group 1 ownership, and PPI delivery before a device boot. |
 | Reproducible XNU host link | Both paths now complete. The Make path built SDM630 with ArmCpu, ArmDTPlatform, source corecrypto, and the local kernel SDK `libfirehose_kernel`; the regular `unixnu build kernel` path selects `machine_config = "SDM630"` from the committed `pipeline/device` probe, applies all 64 patches (including the two-cluster draft), builds the archive set, links the kernel, and runs the profile prelink. Both output identities are recorded below. | Retain the Make-built kernel as the reference and use the pipeline outputs; the remaining link work is an Amber board profile and a donor-free component set, not the build mechanism. |
 | Exact running kernel source revision | Binary identity is verified against the matching OTA: 4.4.206, `-Amber@aosp+`, 2020-07-23 build time, and Amber/SDM630 config. Closest public board-specific source remains Yandex `lineage-17.1` commit `612b7ce2` (4.4.205, `-lineageos`). The published [Yandex kernel source snapshot](https://github.com/yandex/YNDX000SB_kernel/commit/5af9ab2df5b6bad38e174501671d339e93f50232) dates to 2019-01-17 and its [Makefile](https://github.com/yandex/YNDX000SB_kernel/blob/5af9ab2df5b6bad38e174501671d339e93f50232/msm-4.4/Makefile) declares 4.4.78, so it is much older than the installed kernel. Exact source commit remains unknown. | Locate a verifiable source archive or build manifest for this exact package; until then treat the Lineage 4.4.205 branch as the closest reference, not its exact source. |
 | SDM630 shared SoC layer | No public upstream SDM630 layer was found: checked EDK2 source has SDM660 but no SDM630 package, and only individually matching GIC, timer, and SDHCI facts support limited reuse. A 2026-12-07 recheck of [`edk2-porting/edk2-msm`](https://github.com/edk2-porting/edk2-msm/tree/master/Silicon/Qualcomm) master still lists `sdm660`, `sdm670`, `sdm845`, `sm6225`, `sm6375`, `sm7125`, `sm7150`, `sm7325`, `sm8150`, `sm8250`, `sm8350`, `sm8475` and `sm8550`, but no `sdm630` directory. The repo-local `pipeline/soc` feed is a provisional probe, not a reviewed shared layer. | Publish the probe as a pinned SDM630 repository, or establish a compatible upstream package before selecting reusable code; keep hardware operations sourced and unverified until device evidence exists. |
-| Amber board configuration and image | Not started; UEFI FD runtime address/size, full memory ownership, and boot-image settings are not verified. | Fill sourced fields only after resolving the map and active boot inputs; then host-build and inspect the image before any device boot experiment. |
+| Amber board configuration and image | Not started; the configured UEFI map, MMIO register map, UEFI FD base/size (`0x9fc00000`/`0x300000`), and boot-image offsets are sourced, but runtime DXE allocations, the SMEM RAM partition table, and the exact required boot-image settings are not verified. | Fill sourced fields from `uefiplat.cfg` and the stock boot header, mark the runtime-only values unverified, then host-build and inspect the image before any device boot experiment. |
 | UniXNU boot stages on Amber | Not tested. No Amber image has been booted. | Prepare a reviewed, non-persistent boot plan after a valid board image exists; record stage logs before updating tracker statuses. |
 
 ## Kernel-port start gate

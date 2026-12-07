@@ -353,8 +353,11 @@ XBL's embedded `[MemoryMap]` configuration contains these 14 DDR records:
 | Log Buffer | `0x9fff7000` | `0x00008000` | `AddMem` | `SYS_MEM / SYS_MEM_CAP` | `RtData` | `WRITE_BACK_XN` |
 | Info Blk | `0x9ffff000` | `0x00001000` | `AddMem` | `SYS_MEM / SYS_MEM_CAP` | `RtData` | `WRITE_BACK_XN` |
 
-These records were parsed from the XBL ELF's embedded config strings; that
-binary matches active `xbl_b`. The configured display span is `MEM_RES` and
+These records were parsed from `uefiplat.cfg`, the config file embedded in the
+XBL UEFI firmware volume; the same text appears in the active `xbl_b` image at
+offset `0xa5852`. The `MemoryType` column's post-handoff meaning is summarized
+in the UEFI-structure subsection below. The configured display span is
+`MEM_RES` and
 the later firmware allocations have their own EFI memory types. They describe
 the XBL build's configured HOB input, not the live HOB or UEFI
 `GetMemoryMap()` result. The XBL also contains `RamPartitionTableLib.c` and
@@ -367,17 +370,84 @@ construction; that is Qualcomm architecture context, not proof of Amber's
 runtime table contents. Thus the parsed rows are a detailed static input, not
 the full live memory map.
 
-The supplied ABL ELF header has entry address `0x9fa00000`; its loadable
-program segment also begins at `0x9fa00000` and declares `0x22000` bytes of
-memory. That agrees with the start of XBL's 2 MiB `ABOOT FV` entry. This is
-static agreement between the package's ABL image and XBL configuration, not a
-runtime measurement of how the current firmware populated that region.
+### ABL and XBL UEFI structure (host-only analysis, 2026-12-07)
 
-These are strings embedded in the supplied XBL image, including an entry named
-`UEFI FD`; they are not a captured live UEFI memory map or verified firmware
-HOB. The UEFI FD range is a candidate base/size for investigation, not an
-Amber board setting. Android reports 3,830,440 kB total memory and 163,840 kB
-CMA, but those totals do not independently confirm the listed physical ranges.
+The active `abl_b` partition (1,048,576 bytes, SHA-256
+`ceb131b0a1a192ef90f640fbd8594f3b35a5d4111e429ec2d1ab9d72aff7b6c1`) is a
+signed 32-bit ARM ELF with entry `0x9fa00000`. Only `0x25000` bytes are
+non-zero; the rest of the partition is zero. Its loadable code segment is a
+UEFI firmware volume (filesystem GUID
+`8c8ce578-8a3d-4f1c-9935-896185c32dd3`, length `0x22000`, header checksum
+`0xd3be`) holding one `EFI_FV_FILETYPE_FIRMWARE_VOLUME_IMAGE` file
+(`9e21fd93-9c72-4c15-8c4b-e77f1db2d792`). That file's GUID-defined section
+uses the EDK2 LZMA GUID `ee4e5898-3914-4259-9d6e-dc7bd79403cf`; the stream at
+FV offset `0x78` is a standard LZMA-alone stream (properties `0x5d`, 16 MiB
+dictionary, `364,744` bytes out). The decompressed bytes contain an
+`0x590c0`-byte inner firmware volume containing a single `LinuxLoader`
+application (`59d536f5-9f45-4fa8-8bbc-43b554ecae8d`, type `0x09`) plus a pad
+file. Its PE32 section is AArch64 (`machine 0xaa64`) and `364,548` bytes,
+SHA-256 `e2907cdeb8a7100793be441622608818dab706cc9933aa34c8ad517d9731d616`.
+The embedded build path is
+`.../8710_official_build/android/out/target/product/yphone/obj/ABL_OBJ/Build/DEBUG_CLANG35/AARCH64/QcomModulePkg/Application/LinuxLoader/...`,
+so this is a debug Qualcomm EDK2 build for product `yphone`.
+
+The LinuxLoader imports the standard UEFI boot services: its
+`ShutdownUefiBootServices` routine calls the table entry at offset `0x38`
+(`GetMemoryMap`) and the entry at offset `0xe8` (`ExitBootServices`), and
+prints `Shutting Down UEFI Boot Services`. It also asserts on a non-null HOB
+list (`mHobList`, `HobStart`) and prints `Memory Base Address`, `Kernel Load
+Address`, `Ramdisk Load Address`, and `Device Tree Load Address`. It locates an
+`EFI_RAMPARTITION_PROTOCOL` and warns when the SMEM RAM partition table is
+missing. These are code and string observations, not a captured map.
+
+The active `xbl_b` partition (3,670,016 bytes, SHA-256
+`9b45fc55dd535442b7b403da58f2941a2da14ad53c8954695a389db121f66890`) is a
+64-bit AArch64 ELF. Its program header at virtual `0x9fc00000` maps file offset
+`0x7e6c0` for `0x1b5800` bytes; that region is a UEFI firmware volume
+(SHA-256 `e9de1a612920c3c074c741a83eee18878c7c9e694ef27f6d1ca2d383d91d3cb0`)
+containing a `DXE_CORE` file (type `0x03`) and a `uefiplat.cfg` driver file.
+This is the XBL row named `UEFI FD`, so the static configuration and the
+embedded volume agree.
+
+`uefiplat.cfg` (7,342 bytes, SHA-256
+`4c74537e7e92f65c401afdc79168247b8ec9ace77f4c45db51177abfb6cdc6aa`)
+contains the same 14-row `[MemoryMap]` already tabulated above, byte-identical
+to the text at `xbl_b` offset `0xa5852`, plus a `[RegisterMap]` and
+`[ConfigParameters]` section. The register map includes `APCS_GIC500_GICD` at
+`0x17a00000` (`0x10000`), `APCS_GIC500_GICR` at `0x17b00000` (`0x100000`),
+`QTIMER` at `0x17900000` (`0x30000`), `APCS_CC` at `0x17800000` (`0x100000`),
+`IMEM Base` at `0x14680000` (`0x40000`), and the `SMEM` DDR region at
+`0x86000000` (`0x200000`). These agree with the live FDT and the GIC geometry
+already recorded.
+
+The `[MemoryMap]` `MemoryType` column is the configured post-handoff intent:
+`Conv` for `DXE Heap` (conventional/free), `BsData` for `FV Region`,
+`UEFI FD`, `SEC Heap`, `CPU Vectors`, `MMU PageTables`, and `UEFI Stack`
+(freed at `ExitBootServices`), `Reserv` for `Kernel`, `SMEM`, and `ABOOT FV`
+(not handed to the OS), `LdData` for `Display Reserved`, and `RtData` for
+`DBI Dump`, `Log Buffer`, and `Info Blk` (runtime-preserved). This is the
+configured pre-handoff ownership. It does not include the runtime DXE
+allocations, the SMEM RAM partition table's final effect, or the actual
+`GetMemoryMap()` output.
+
+Two configuration details need caution. `[ConfigParameters]` sets
+`PlatConfigFileName = "uefiplatLA.cfg"` and `OsTypeString = "LA"`, but no
+separate `uefiplatLA.cfg` was found in `abl_b`, `xbl_b`, or the empty `LOGFS`
+volume; the embedded `uefiplat.cfg` is the available copy. It also sets
+`EnableShell = 0x1`, `DefaultBDSBootApp = "LinuxLoader"`, `NumCpus = 4`,
+`NumActiveCores = 8`, `TzAppsRegnAddr = 0x86d00000` (`0x2200000`),
+`DBIDumpDDRBase = 0x9ffd0000`, and `SecurityFlag = 0xc4`. The `DXE Heap`
+`0x94000000 + 0x09400000` ends at `0x9d800000`, overlapping the `Display
+Reserved` start `0x9d400000` by 4 MiB; the live FDT's shorter splash span is
+consistent with a later carve, but the overlap is not resolved. None of these
+values has been promoted to an Amber board setting.
+
+The `UEFI FD` row is now corroborated by the embedded `0x9fc00000` firmware
+volume described above, but the row is still the configured load region, not a
+captured live UEFI memory map or verified firmware HOB. It remains a candidate
+board input, not an Amber board setting. Android reports 3,830,440 kB total
+memory and 163,840 kB CMA, but those totals do not independently confirm the
+listed physical ranges.
 
 The matching stored Android FDT fills XBL's 36 MiB display span with a
 `0x023ff000` splash node and a final 4 KiB DFPS page. The live FDT keeps the
@@ -503,9 +573,13 @@ entry or Amber-specific boot result has been found.
 
 - Which exact SoC/board identifier should the Amber board description use?
 - Which display panel, touch controller, and radio chips are fitted in this unit?
-- What boot chain and verified boot constraints apply to this handset? Fastboot
-  reports `unlocked: yes` and `secure: yes`; this alone does not establish all
-  boot-chain behavior.
+- What verified-boot constraints apply at each stage? The chain is XBL ->
+  embedded UEFI DXE -> `LinuxLoader`, and `uefiplat.cfg` sets
+  `SecurityFlag = 0xc4`; fastboot reports `unlocked: yes` and `secure: yes`.
+  The runtime effect of those flags is not established.
+- What are the runtime DXE allocations and the SMEM RAM partition table's
+  final effect on the pre-handoff map? `uefiplat.cfg` gives the configured
+  map, but not the live `GetMemoryMap()` result.
 - Which boot firmware partition on the connected handset matches the local
   stock package? Active `xbl_b` matches `xbl.img` from the package, including
   zero padding to partition size. The inactive `xbl_a` slot was not checked.

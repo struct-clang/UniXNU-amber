@@ -355,10 +355,15 @@ layout and agrees with the Yandex base DTS and XBL reservation. It does not
 identify the tree loaded by the current Android 10 system, and the candidates
 were parsed in memory rather than saved as vendor files.
 
-XBL's embedded configuration strings list candidate regions including a
-3 MiB `UEFI FD` at `0x9fc00000`, a 148 MiB DXE heap at `0x94000000`, a kernel
-reservation at `0x80000000` of length `0x05800000`, and a 36 MiB display
-reservation at `0x9d400000`. The live device tree reports RAM banks
+The active `xbl_b` image also yields the full 14-row `[MemoryMap]` table,
+recorded in [`amber-device.md`](amber-device.md#local-stock-firmware-package-inspection).
+It is the XBL build's configured handoff input, not the runtime HOB. The table
+reserves the 36 MiB display interval, a 3 MiB `UEFI FD` at `0x9fc00000`, and a
+148 MiB DXE heap at `0x94000000`, but it does not list the live
+modem/ADSP/pil/buffer nodes, and the ADSP node's `0x92a00000/0x01e00000`
+overlaps the first 8 MiB of that DXE heap. That overlap is direct evidence that
+later stages re-carve the XBL map; it must not be treated as the final
+pre-handoff layout. The live device tree reports RAM banks
 `0x80000000/0x80000000` and `0x100000000/0x7e4c0000` (base/size). Its WLAN
 guard/MSA regions occupy `0x85600000–0x857fffff`, and
 `removed_region0@85800000` follows exactly at the end of the XBL kernel range.
@@ -402,6 +407,23 @@ See the official
 [UEFI firmware integration guide](https://unixnu.com/porting/uefi-firmware)
 and [bring-up stages](https://unixnu.com/porting/bring-up).
 
+A 2026-12-06 read-only session re-read the live FDT at the same SHA-256 and
+captured the previous boot's pstore console. The console's five dynamic CMA
+pools explain the two otherwise unassigned memblock ranges: `adsp_region`
+8 MiB at `0xf6400000`, `qseecom_region` 20 MiB at `0xf6c00000`,
+`secure_region` 92 MiB at `0xf8000000` and `linux,cma` 32 MiB at `0xfdc00000`
+fill `0xf6400000–0xffbfffff`, while `venus_fw_region` 8 MiB at `0x9f800000`
+plus the 4 KiB `dfps_data_mem` page at `0x9f7ff000` fill
+`0x9f7ff000–0x9fffffff`. This confirms the `0x000ff000` display gap is System
+RAM after handoff, but it remains a Linux allocation record rather than a
+pre-handoff UEFI descriptor. The same log reports the boot CPU as physical
+`0x100` with MIDR `0x51af8014`, all eight MIDRs as implementer `0x51`, part
+`0x801`, revision `4`, `All CPU(s) started at EL1`, the GIC system-register CPU
+interface, PSCIv1.0 with standard v0.2 IDs over SMC, and the 19.20 MHz
+architected timer. The boot CPU lying in Affinity1 group 1 is direct evidence
+that firmware starts a cluster-1 core; it does not validate XNU's
+secondary-start path.
+
 The matching OTA's embedded kernel configuration also has no enabled
 `CONFIG_EFI` entry; the live Android kernel exposes no `/sys/firmware/efi`
 directory. Therefore Android cannot provide a retrospective copy of the
@@ -443,9 +465,9 @@ Nothing has yet been booted through `fastboot boot` on this device.
 | What does fastboot report? | Product `Yandex_Phone`; `kernel: uefi`; `unlocked: yes`, `secure: yes`; A/B slots with B active; both boot partitions are 64 MiB. The kernel variable alone does not prove a custom UEFI or UniXNU boot path. |
 | Does the `kernel: uefi` variable mean UniXNU can boot now? | No. An Amber Mu-Silicium firmware volume, matching BootShim and boot-image inputs, board device tree and payload path remain unbuilt. |
 | Is the SDM660 reference directly reusable? | Unknown. The Android BSP shares an `sdm660` label, but Amber's device sources identify Snapdragon 630. Hardware compatibility has not been established. |
-| Is an Amber `board.toml` ready to write? | No. The official workflow requires a pinned SoC source, board DTS and completed hardware inputs. Amber still lacks the SDM630 shared layer and pre-handoff memory map, so values must not be copied from Clover or SDM660 EDK2. |
+| Is an Amber `board.toml` ready to write? | No. The official workflow requires a pinned SoC source, board DTS and completed hardware inputs. Amber still lacks the SDM630 shared layer and pre-handoff memory map; the 2026-12-06 pstore/memblock capture narrows the post-handoff layout but not firmware ownership, so values must not be copied from Clover or SDM660 EDK2. |
 | Has UniXNU booted on Amber? | No. No Amber image exists yet, and `fastboot boot` has not been tried. |
-| Is the handset currently available over ADB? | Yes. A read-only session on 2026-12-02 confirmed the Yandex Amber device and root ADB; no serial, account, or location data is retained here. |
+| Is the handset currently available over ADB? | Yes. Read-only sessions on 2026-12-02, 2026-12-05, and 2026-12-06 confirmed the Yandex Amber device and root ADB; no serial, account, or location data is retained here. |
 
 ## Pre-handoff UEFI map capture path
 
@@ -492,7 +514,7 @@ separate HOB-list dump remains unimplemented.
 | --- | --- | --- |
 | Exact active Android DTB/DTBO source | Active `boot_b` exactly matches the matching OTA image. Its embedded Amber FDT is confirmed; the live FDT changes only the splash `reg` size. `dtb_idx`/`dtbo_idx` remain empty. | Identify the UEFI/ABL fixup or overlay that changes that property; compare against the pre-handoff FDT if accessible. |
 | Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff; earlier ownership remains open. | Capture the runtime UEFI memory map/HOB before OS handoff; do not treat post-handoff classification as pre-handoff evidence. |
-| Runtime UEFI memory map/HOB | Android does not expose it (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). The active XBL embeds 14 static DDR-map rows, but also contains RAM-partition-table/SMEM code paths; neither the live table nor the runtime HOB/`GetMemoryMap()` has been captured. A root ADB check found `/sys/kernel/debug/smem/mem`, but it returns `SMEM_HEAP_INFO is NULL`; the version listing does not expose the RAM partition table. The opt-in DarwinBoot probe host-builds against pinned Mu_Basecore but has not run in firmware. | No supported table-content interface has been identified. Determine a supported non-persistent firmware launch path, then capture `GetMemoryMap()` before the probe exits and add a HOB dump if its pointer is available. |
+| Runtime UEFI memory map/HOB | Android does not expose it (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). The active XBL embeds 14 static DDR-map rows, but also contains RAM-partition-table/SMEM code paths; neither the live table nor the runtime HOB/`GetMemoryMap()` has been captured. A root ADB check found `/sys/kernel/debug/smem/mem`, but it returns `SMEM_HEAP_INFO is NULL`; the version listing does not expose the RAM partition table. The opt-in DarwinBoot probe host-builds against pinned Mu_Basecore but has not run in firmware. A 2026-12-06 pstore/memblock capture explains the post-handoff CMA and venus ranges, but still does not expose the pre-handoff descriptors. The `logfs` partition is an empty FAT12 volume, `logdump` is zero-filled, and `smem_log` carries modem QCSI/QCCI traffic; none supplies the pre-handoff map. | No supported table-content interface has been identified. Determine a supported non-persistent firmware launch path, then capture `GetMemoryMap()` before the probe exits and add a HOB dump if its pointer is available. |
 | XNU CPU startup | Make-built and pipeline SDM630 kernels use eight CPU slots and an Affinity1 reset path. Android reports all eight CPUs online across two four-core Affinity1 groups; PSCI 1.0 uses SMC, and Linux brings up all eight. The live FDT has two `l2-cache` nodes, one per group. The host probe now models two AFF1 clusters without `HAS_CLUSTER`, which also gives the exception-entry `cluster_offsets` table a correct AFF1 index; runtime scheduler and processor-set behavior is unverified. `__start` and the ArmCpu secondary-start code are present in the image. UEFI handoff state, CPUECTLR_EL1.SMPEN state, EL1 write permission, and actual XNU startup are unverified. | Confirm the two-cluster parser and processor-set creation on the phone; confirm EL3 SMPEN setup or EL1 access grant and safe per-core write; verify PSCI CPU_ON and secondary startup before using additional cores. |
 | Early XNU GIC and timer setup | The Make-built image contains the SDM630 GICv3 path, `ArmCpu`, `ArmDTPlatform`, and `arm64_platform_sleep_hook`. ADT structural prerequisites for the generic platform expert are provided by the existing converter. The legacy `pe_arm_map_interrupt_controller()` path still expects a `master` controller and MMIO timer; its failure return is ignored, but legacy timebase registration is skipped. | Determine whether the generic timer and ArmCpu path fully replace legacy `ml_init_timebase()` setup; confirm runtime platform configuration, GIC Group 0/Group 1 ownership, and PPI delivery before a device boot. |
 | Reproducible XNU host link | Both paths now complete. The Make path built SDM630 with ArmCpu, ArmDTPlatform, source corecrypto, and the local kernel SDK `libfirehose_kernel`; the regular `unixnu build kernel` path selects `machine_config = "SDM630"` from the committed `pipeline/device` probe, applies all 64 patches (including the two-cluster draft), builds the archive set, links the kernel, and runs the profile prelink. Both output identities are recorded below. | Retain the Make-built kernel as the reference and use the pipeline outputs; the remaining link work is an Amber board profile and a donor-free component set, not the build mechanism. |
@@ -563,7 +585,10 @@ read-only Android runtime check reports eight online CPUs. Linux logical CPUs
 4–7 map to MPIDRs `0x0–0x3` and `physical_package_id=0`. Both groups expose
 core IDs 0–3 and singleton thread-sibling lists. The live FDT marks all eight
 nodes `arm,armv8`, so available evidence points to two four-core physical
-Affinity1 groups with one CPU implementation type.
+Affinity1 groups with one CPU implementation type. The pstore early console
+reports `Booting Linux on physical CPU 0x100`, so the firmware enters the
+kernel on an Affinity1=1 core; that is the case the two-cluster
+`cluster_offsets` sizing must handle.
 
 In this XNU build, `HAS_CLUSTER` is not enabled. The reset-vector patch must
 still retain Affinity1 to find each CPU's boot data. XNU's generic topology
@@ -705,10 +730,13 @@ profile prelink; the commands and hashes are in
 The change is still a draft against the pinned revision rather than an adopted
 upstream change, so an unpatched checkout remains BCM2837-only.
 
-The current connected-device check was read-only. It confirmed the live FDT
-PSCI SMC interface, two Linux four-core groups, eight online CPUs, and the
-kernel's seven-counter PMU report. It did not enter fastboot or recovery, boot
-an image, write partitions, or capture a pre-OS firmware memory map.
+The current connected-device checks were read-only. They confirmed the live
+FDT PSCI SMC interface, two Linux four-core groups, eight online CPUs, the
+kernel's seven-counter PMU report, and an identical live-FDT hash across
+sessions. A 2026-12-06 session also captured the previous boot's pstore console
+and the memblock/CMA layout. None of these checks entered fastboot or
+recovery, booted an image, wrote partitions, or captured a pre-OS firmware
+memory map.
 
 ## Minimal Amber ADT-input prototype
 

@@ -17,6 +17,8 @@ bootloader settings or partitions were changed.
 | `ro.soc.model` | Empty |
 | CPU hardware string | `Qualcomm Technologies, Inc SDM630` |
 | CPU cores | 8 × Cortex-A53, ARMv8-A |
+| CPU MIDR | All eight report implementer `0x51`, variant `0xa`, part `0x801`, revision `4`; the pstore console reports boot CPU physical `0x100` and `0x51af8014` |
+| Handoff exception level | The stock kernel log reports `CPU: All CPU(s) started at EL1` |
 | Android-visible memory | `/proc/meminfo`: `MemTotal=3830440 kB`, `CmaTotal=163840 kB` |
 | Live device-tree memory banks | `0x80000000/0x80000000` and `0x100000000/0x7e4c0000` (base/size) |
 | Live device-tree GICv3 registers | Distributor `0x17a00000/0x10000`; redistributor `0x17b00000/0x100000`; stride `0x20000` |
@@ -223,6 +225,68 @@ unlock, image-boot, erase, or flash command was issued.
 The build reports `ro.build.type=userdebug` and `ro.debuggable=1`. At the first
 probe, `adb root` returned `ADB Root access is disabled by system setting`, and
 `adb shell id` reported `uid=2000(shell)`.
+
+### 2026-12-06 read-only session
+
+The handset was visible over USB ADB again
+(`product:lineage_Amber`, `model:YNDX_000SB`). `adb shell id` reported UID 2000
+(`shell`) and `adb shell 'su 0 id'` reported UID 0; `getenforce` reported
+`Enforcing`. No reboot, bootloader entry, image boot, erase, or flash command
+was issued in this session.
+
+The live `/sys/firmware/fdt` was read again and is byte-identical to the
+previously saved 304,997-byte tree (SHA-256
+`5406abaed457f49d5ea4a0b56992153cd6b5c22ee27b55bc09b9989854909837`). The
+previous boot's pstore console was copied from
+`/sys/fs/pstore/console-ramoops-0` (97,394 bytes, SHA-256
+`9de749aac3b59893fa9e14a9d4192ebeecb2d01bbbe538993f3bf7aab255c79e`). Its
+early lines report:
+
+- `Booting Linux on physical CPU 0x100`; `Boot CPU: AArch64 Processor
+  [51af8014]`; machine `Qualcomm Technologies, Inc. SDM 630 PM660 + PM660L
+  MTP`.
+- `psci: PSCIv1.0 detected in firmware`, standard PSCI v0.2 function IDs,
+  `SMC Calling Convention v1.0`, and `MIGRATE_INFO_TYPE not supported`.
+- `Architected cp15 and mmio timer(s) running at 19.20MHz (virt/virt)`.
+- `Brought up 8 CPUs`, `SMP: Total of 8 processors activated`, `CPU features:
+  detected feature: GIC system register CPU interface`, and `CPU: All CPU(s)
+  started at EL1`.
+- `Built 1 zonelists ... Total pages: 969885` and `Memory:
+  3612380K/3941120K available (... 164900K reserved, 163840K cma-reserved)`.
+
+The same log lists five dynamic CMA pools: `adsp_region` 8 MiB at
+`0xf6400000`, `qseecom_region` 20 MiB at `0xf6c00000`, `secure_region` 92 MiB
+at `0xf8000000`, `linux,cma` 32 MiB at `0xfdc00000`, and `venus_fw_region`
+8 MiB at `0x9f800000`. Those pools exactly cover the two otherwise unexplained
+`/sys/kernel/debug/memblock/reserved` ranges, `0xf6400000–0xffbfffff` and
+`0x9f7ff000–0x9fffffff`. The latter is the 4 KiB `dfps_data_mem` page plus the
+8 MiB venus pool, so the `0x000ff000` display gap
+(`0x9f700000–0x9f7fefff`) is System RAM after handoff. These are Linux
+allocation records, not pre-handoff UEFI descriptors.
+
+`/sys/kernel/debug/memblock/memory` reported the same four System RAM windows
+as `/proc/iomem`: `0x80000000–0x855fffff`, `0x88f00000–0x8abfffff`,
+`0x94b00000–0xafffffff`, and `0xb0400000–0x17e4bffff`. The reserved list also
+includes the kernel image/init ranges at `0x80080000–0x82a51fff`,
+`0x83200000–0x8324a764`, `0x83400000–0x83df379b`, and the top-of-RAM ranges
+`0x179a6000–0x17e1fffff` and `0x17e263000–0x17e4bffff`.
+
+The read-only partition listing confirms `xbl_a`/`xbl_b` are
+`mmcblk0p1`/`mmcblk0p2` (3,584 KiB each) and `abl_a`/`abl_b` are
+`mmcblk0p32`/`mmcblk0p33` (1,024 KiB each). The full active `xbl_b`
+partition is 3,670,016 bytes (SHA-256
+`9b45fc55dd535442b7b403da58f2941a2da14ad53c8954695a389db121f66890`) and the
+full active `abl_b` partition is 1,048,576 bytes (SHA-256
+`ceb131b0a1a192ef90f640fbd8594f3b35a5d4111e429ec2d1ab9d72aff7b6c1`); both
+are read-only copies held in temporary host storage, not repository files.
+
+Read-only checks of the bootloader log carriers found no memory map. The
+`logfs` partition (`mmcblk0p42`, 8 MiB) is an empty FAT12 volume with only a
+`LOGFS` volume label and an all-zero data area; `logdump` (`mmcblk0p59`,
+64 MiB) is entirely zero; and `/sys/kernel/debug/smem_log/dump_sym` contains
+modem `QCSI`/`QCCI` traffic rather than XBL/UEFI records. These are negative
+results for the pre-handoff map, not proof that no firmware log exists
+elsewhere.
 
 ## Local stock-firmware package inspection
 

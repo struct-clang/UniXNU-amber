@@ -340,9 +340,13 @@ payload storage. The supplied stock package contains an XBL ELF with a
 checksum-valid UEFI firmware volume. A read-only hash comparison confirms the
 active phone slot `xbl_b` is exactly the package's `xbl.img` plus zero padding
 to the partition size; inactive `xbl_a` was not checked. The package's stock
-`boot.img` uses Android boot header version 1 and 4096-byte pages. That is a
-packaging reference, not confirmation of the required settings for a custom
-image. The active Android 10 boot image is verified separately against the
+`boot.img` uses Android boot header version 1 and 4096-byte pages. Its header
+addresses are `kernel_addr=0x8000`, `ramdisk_addr=0x01000000`,
+`second_addr=0x00f00000`, and `tags_addr=0x00000100`; with the XBL `Kernel`
+base `0x80000000`, these imply kernel `0x80008000`, ramdisk `0x81000000`, and
+tags `0x80000100`. The base is inferred from the XBL map, not stored in the
+header. That is a packaging reference, not confirmation of the required
+settings for a custom image. The active Android 10 boot image is verified separately against the
 matching 2020 OTA described above. The package does not provide an
 Amber-specific Mu-Silicium volume or prove which stock firmware services can
 be reused.
@@ -467,7 +471,7 @@ Nothing has yet been booted through `fastboot boot` on this device.
 | Is the SDM660 reference directly reusable? | Unknown. The Android BSP shares an `sdm660` label, but Amber's device sources identify Snapdragon 630. Hardware compatibility has not been established. |
 | Is an Amber `board.toml` ready to write? | No. The official workflow requires a pinned SoC source, board DTS and completed hardware inputs. Amber still lacks the SDM630 shared layer and pre-handoff memory map; the 2026-12-06 pstore/memblock capture narrows the post-handoff layout but not firmware ownership, so values must not be copied from Clover or SDM660 EDK2. |
 | Has UniXNU booted on Amber? | No. No Amber image exists yet, and `fastboot boot` has not been tried. |
-| Is the handset currently available over ADB? | Yes. Read-only sessions on 2026-12-02, 2026-12-05, and 2026-12-06 confirmed the Yandex Amber device and root ADB; no serial, account, or location data is retained here. |
+| Is the handset currently available over ADB? | Last seen on 2026-12-06 for a read-only session; it then dropped off ADB. Earlier read-only sessions on 2026-12-02 and 2026-12-05 also confirmed the device and root ADB; no serial, account, or location data is retained here. |
 
 ## Pre-handoff UEFI map capture path
 

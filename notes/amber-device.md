@@ -286,7 +286,8 @@ Read-only checks of the bootloader log carriers found no memory map. The
 64 MiB) is entirely zero; and `/sys/kernel/debug/smem_log/dump_sym` contains
 modem `QCSI`/`QCCI` traffic rather than XBL/UEFI records. These are negative
 results for the pre-handoff map, not proof that no firmware log exists
-elsewhere.
+elsewhere. The device later dropped off ADB, so no further reads were possible
+in this session.
 
 ## Local stock-firmware package inspection
 
@@ -435,6 +436,12 @@ The archive also contains a 53,604,352-byte `boot.img`. Its Android header
 reports version 1, 4096-byte pages, a kernel size of `0x2ce4a31`, and a
 ramdisk size of `0x637b8e`; the second-stage image size is zero. Its SHA-256
 digest is `97c67fa5f0e0a01de4a85d5d9b598077be119cf5de6815a7e742074d6760b14e`.
+Its header also gives `kernel_addr=0x8000`, `ramdisk_addr=0x01000000`,
+`second_addr=0x00f00000`, and `tags_addr=0x00000100`. These are small offsets,
+not standalone physical addresses; adding the XBL `Kernel` base `0x80000000`
+places the kernel at `0x80008000`, the ramdisk at `0x81000000`, and the tags at
+`0x80000100`. That base is an inference from the XBL map, not a field in the
+header.
 The command line identifies a Qualcomm Android boot and a `user` build
 variant. These are stock-package packaging clues, not a confirmed description
 of the handset's currently installed boot image or the settings required by

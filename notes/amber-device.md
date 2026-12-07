@@ -315,6 +315,40 @@ reports `4.4.206-Amber@aosp+` and its embedded config sets
 `CONFIG_MACH_YANDEX_AMBER=y`. Neither binary identifies the exact source
 revision used for the active build.
 
+The archive's boot image is an Android header-v1 image with `page_size=4096`.
+Its header requests kernel `0x80008000`, ramdisk `0x81000000`, second stage
+`0x80f00000`, and tags `0x80000100` when the `Kernel` region base
+`0x80000000` is added to the stored offsets (`kernel_addr=0x8000`,
+`ramdisk_addr=0x01000000`, `tags_addr=0x100`). All four lie inside the
+configured `Kernel` region `0x80000000`–`0x85800000`. The `kernel_size` field
+is `47,073,841` bytes, but that span is an `Image.gz-dtb` container: the first
+`11,545,966` bytes are one gzip member (uncompressed `35,667,976` bytes, arm64
+Image `text_offset=0x80000`, `image_size=0x2589000`), followed by
+`35,527,875` bytes holding 111 concatenated FDTs, each beginning with the
+`d00dfeed` magic. The appended DTBs include the live root identity
+`Qualcomm Technologies, Inc. SDM 630 PM660 + PM660L MTP` /
+`qcom,sdm630-mtp` (for example the `300,460`-byte entry `dtb027`, board-id
+`0x08 0x00`, msm-id `0x13e 0x00`). None of the 111 contains `Amber`, `YNDX`,
+or `yphone`, but eight carry the Yandex battery profile
+`qcom,3477937_arima_yandexvek_3060mah_...`. The live root's
+`qcom,msm-id`/`qcom,board-id`/`qcom,pmic-id` triple is the selector the
+bootloader uses; stock `dtb027` matches msm-id and board-id but lists a third
+PMIC group that the live DTB does not, so the active July build's table
+differs. This shows how the Android DTB reaches the kernel without a separate
+`dtbo` partition and why `dtb_idx` is empty, but it does not identify which
+exact entry the active bootloader selected or how it fixed it up.
+
+The compressed kernel ends at `0x80b0ad6e`, so the header ramdisk address
+`0x81000000` does not overlap the compressed stream. It would, however, sit
+inside the decompressed Image if that Image were placed literally at
+`base + text_offset` (`0x80080000`–`0x82609000`), and the active pstore log
+reports a comparable footprint (`17,918K` code, `2,898K` rwdata, `8,116K`
+rodata, `8,192K` init, `5,592K` bss). The
+arm64 decompressor's relocation and the `LinuxLoader` placement are not
+captured, and the pstore log does not print the physical kernel or ramdisk
+address. Treat the header values as the boot image's requested addresses, not
+the confirmed runtime layout.
+
 Both ELFs contain a structurally bounded, checksum-valid UEFI firmware volume:
 the ABL volume starts at file offset `0x3000` and has length `0x22000`; the
 XBL volume starts at `0x7e6c0` and has length `0x1b5800`. XBL strings include
@@ -357,9 +391,8 @@ These records were parsed from `uefiplat.cfg`, the config file embedded in the
 XBL UEFI firmware volume; the same text appears in the active `xbl_b` image at
 offset `0xa5852`. The `MemoryType` column's post-handoff meaning is summarized
 in the UEFI-structure subsection below. The configured display span is
-`MEM_RES` and
-the later firmware allocations have their own EFI memory types. They describe
-the XBL build's configured HOB input, not the live HOB or UEFI
+`MEM_RES`, and the later firmware allocations have their own EFI memory types.
+They describe the XBL build's configured HOB input, not the live HOB or UEFI
 `GetMemoryMap()` result. The XBL also contains `RamPartitionTableLib.c` and
 messages for a missing memory-map configuration or unreadable RAM partition
 table. This shows that the image contains those code paths, not which branch
@@ -417,8 +450,8 @@ to the text at `xbl_b` offset `0xa5852`, plus a `[RegisterMap]` and
 `0x17a00000` (`0x10000`), `APCS_GIC500_GICR` at `0x17b00000` (`0x100000`),
 `QTIMER` at `0x17900000` (`0x30000`), `APCS_CC` at `0x17800000` (`0x100000`),
 `IMEM Base` at `0x14680000` (`0x40000`), and the `SMEM` DDR region at
-`0x86000000` (`0x200000`). These agree with the live FDT and the GIC geometry
-already recorded.
+`0x86000000` (`0x200000`). These agree with the live FDT, the minimal ADT
+prototype's GICD/GICR tuples, and the GIC geometry already recorded.
 
 The `[MemoryMap]` `MemoryType` column is the configured post-handoff intent:
 `Conv` for `DXE Heap` (conventional/free), `BsData` for `FV Region`,
@@ -430,10 +463,40 @@ configured pre-handoff ownership. It does not include the runtime DXE
 allocations, the SMEM RAM partition table's final effect, or the actual
 `GetMemoryMap()` output.
 
+Cross-checking the live `/reserved-memory` nodes against `uefiplat.cfg` shows
+which reservations are firmware-configured and which are later DTB carve-outs.
+The `wlan_msa_guard`/`wlan_msa_mem` nodes (`0x85600000`/`0x85700000`) lie
+inside the configured 88 MiB `Kernel` region; `pil_mba_region`
+(`0x94800000`), `buffer_region` (`0x94a00000`), and the last 8 MiB of
+`adsp_fw_region` (`0x92a00000`/`0x01e00000`) overlap the first 8 MiB of the
+configured `DXE Heap`; `splash_region` (`0x9d400000`/`0x02300000`) and
+`dfps_data_mem` (`0x9f7ff000`) lie inside the configured `Display Reserved`.
+The `removed_region0` (`0x85800000`/`0x03700000`), `modem_fw_region`
+(`0x8ac00000`/`0x07e00000`), and `ramoops_region` (`0xb0000000`/`0x00400000`)
+are not in the config; they are later DTB reservations in otherwise
+conventional DDR. The reusable pools (`adsp_region`, `qseecom_region`,
+`secure_region`, `linux,cma`, `venus_fw_region`) are allocated at boot and
+appear at the pstore addresses already recorded. In particular, the pstore log
+places `venus_fw_region` at `0x9f800000` (8 MiB), exactly the configured
+`FV Region`/`ABOOT FV`/`UEFI FD` span `0x9f800000`–`0xa0000000`, so those
+firmware regions are reclaimed by Linux after handoff and are not carried into
+the DTB `/reserved-memory`. This supports the interpretation that
+`uefiplat.cfg` is the firmware-owned/special-region baseline and the live DTB
+adds the OS-level carve-outs; it does not by itself prove the runtime
+`GetMemoryMap()` descriptor list.
+
 Two configuration details need caution. `[ConfigParameters]` sets
 `PlatConfigFileName = "uefiplatLA.cfg"` and `OsTypeString = "LA"`, but no
 separate `uefiplatLA.cfg` was found in `abl_b`, `xbl_b`, or the empty `LOGFS`
-volume; the embedded `uefiplat.cfg` is the available copy. It also sets
+volume; the embedded `uefiplat.cfg` is the available copy. A search of all 18
+members of the stock package found the `uefiplatLA.cfg` string only in
+`xbl.img`, and that image contains exactly one `[MemoryMap]`. The active
+`xbl_b` is exactly the stock `xbl.img` followed by `1,101,824` zero bytes to
+the `3,670,016`-byte partition (likewise `abl_b` is the stock `abl.img` plus
+`897,024` zero bytes), so both embed the same `7,323`-byte config text
+(SHA-256 `07aa4a7b0eeb9091b5a23844b6e717ec7d0c3fb7b7a8fe5fa05622e315fd31d5`).
+The configured map is therefore the stock package's map, and no override file
+was present in the package. It also sets
 `EnableShell = 0x1`, `DefaultBDSBootApp = "LinuxLoader"`, `NumCpus = 4`,
 `NumActiveCores = 8`, `TzAppsRegnAddr = 0x86d00000` (`0x2200000`),
 `DBIDumpDDRBase = 0x9ffd0000`, and `SecurityFlag = 0xc4`. The `DXE Heap`
@@ -580,6 +643,10 @@ entry or Amber-specific boot result has been found.
 - What are the runtime DXE allocations and the SMEM RAM partition table's
   final effect on the pre-handoff map? `uefiplat.cfg` gives the configured
   map, but not the live `GetMemoryMap()` result.
+- How does `LinuxLoader` place the decompressed kernel and ramdisk, given that
+  the boot image's header ramdisk address would overlap a literally placed
+  decompressed Image? The pstore log does not print the physical addresses; a
+  UART capture or a memory-map probe is needed.
 - Which boot firmware partition on the connected handset matches the local
   stock package? Active `xbl_b` matches `xbl.img` from the package, including
   zero padding to partition size. The inactive `xbl_a` slot was not checked.

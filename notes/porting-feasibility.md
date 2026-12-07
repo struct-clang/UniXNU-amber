@@ -352,13 +352,18 @@ matching 2020 OTA described above. The package does not provide an
 Amber-specific Mu-Silicium volume or prove which stock firmware services can
 be reused.
 
-A bounded scan of that stock `boot.img` found five valid compiled device-tree
-candidates for the SDM630 MTP family. One candidate's model string matches the
-live phone's model exactly; all five give splash `0x9d400000/0x023ff000` and
-DFPS `0x9f7ff000/0x1000`. This confirms the stock package's MTP display-memory
-layout and agrees with the Yandex base DTS and XBL reservation. It does not
-identify the tree loaded by the current Android 10 system, and the candidates
-were parsed in memory rather than saved as vendor files.
+The stock `boot.img` kernel area is an `Image.gz-dtb` container: one
+`11,545,966`-byte gzip member followed by 111 concatenated FDTs. Twenty-one
+carry `qcom,msm-id` `0x13e` (SDM630), and five are the SDM630 MTP family. One
+candidate's model string matches the live phone's model exactly; all five give
+splash `0x9d400000/0x023ff000` and DFPS `0x9f7ff000/0x1000`. The bootloader
+selects an appended DTB by the `qcom,msm-id`/`qcom,board-id`/`qcom,pmic-id`
+triple; the extracted binary contains `Exact DTB match found. DTBO search is
+not required`, which explains why `dtb_idx` is empty. This confirms the stock
+package's MTP display-memory layout and agrees with the Yandex base DTS and
+XBL reservation. It does not identify the exact tree loaded by the current
+Android 10 system (the active boot image is a different build), and the
+candidates were parsed in memory rather than saved as vendor files.
 
 The active `abl_b` partition is a signed 32-bit ARM ELF whose payload is a
 UEFI firmware volume. It decompresses (EDK2 LZMA) to an AArch64
@@ -367,9 +372,17 @@ UEFI firmware volume. It decompresses (EDK2 LZMA) to an AArch64
 `gBS->ExitBootServices`, asserts on a non-null HOB list, and locates an
 `EFI_RAMPARTITION_PROTOCOL`; it also prints `Memory Base Address`,
 `Kernel Load Address`, `Ramdisk Load Address`, and `Device Tree Load Address`.
-This establishes that the stock chain is XBL -> embedded UEFI DXE ->
-`LinuxLoader`, and that a pre-handoff `GetMemoryMap()` exists. It does not
-provide the runtime descriptor list. Details and hashes are in
+A closely related public Qualcomm EDK2
+[`BootLinux.c`](https://github.com/SHIFTPHONES/android_bootable_bootloader_edk2/blob/sos-3.x/QcomModulePkg/Library/BootLib/BootLinux.c)
+shows how those addresses are chosen: `BaseMemory` comes from the RAM
+partition table, `KernelLoadAddr = BaseMemory | PcdGet32(KernelLoadAddress)`, and
+`KernelEndAddr = BaseMemory + PcdGet32(RamdiskEndAddress)`, after which the
+ramdisk and DTB are placed downward from that end. The boot-image header's
+`kernel_addr`/`ramdisk_addr`/`tags_addr` are not read. This establishes that
+the stock chain is XBL -> embedded UEFI DXE -> `LinuxLoader`, that a pre-handoff
+`GetMemoryMap()` exists, and that the header addresses are legacy hints rather
+than the runtime layout. It does not provide the runtime descriptor list or
+the exact PCD values. Details and hashes are in
 [`amber-device.md`](amber-device.md#abl-and-xbl-uefi-structure-host-only-analysis-2026-12-07).
 
 The active `xbl_b` image also yields the full 14-row `[MemoryMap]` table,

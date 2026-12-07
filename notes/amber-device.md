@@ -339,15 +339,27 @@ differs. This shows how the Android DTB reaches the kernel without a separate
 exact entry the active bootloader selected or how it fixed it up.
 
 The compressed kernel ends at `0x80b0ad6e`, so the header ramdisk address
-`0x81000000` does not overlap the compressed stream. It would, however, sit
-inside the decompressed Image if that Image were placed literally at
-`base + text_offset` (`0x80080000`–`0x82609000`), and the active pstore log
-reports a comparable footprint (`17,918K` code, `2,898K` rwdata, `8,116K`
-rodata, `8,192K` init, `5,592K` bss). The
-arm64 decompressor's relocation and the `LinuxLoader` placement are not
-captured, and the pstore log does not print the physical kernel or ramdisk
-address. Treat the header values as the boot image's requested addresses, not
-the confirmed runtime layout.
+`0x81000000` does not overlap the compressed stream. The header's
+`kernel_addr`/`ramdisk_addr`/`tags_addr` are not the runtime layout, however.
+A closely related public Qualcomm EDK2
+[`BootLinux.c`](https://github.com/SHIFTPHONES/android_bootable_bootloader_edk2/blob/sos-3.x/QcomModulePkg/Library/BootLib/BootLinux.c)
+(whose debug strings `Memory Base Address`, `Kernel Load Address`,
+`Ramdisk Load Address`, and `Device Tree Load Address` are present in the
+extracted binary) never reads those header fields. It takes `BaseMemory` from
+the RAM partition table, computes
+`KernelLoadAddr = BaseMemory | PcdGet32(KernelLoadAddress)`, sets
+`KernelEndAddr = BaseMemory + PcdGet32(RamdiskEndAddress)`, and places the
+ramdisk and DTB downward from that end:
+`RamdiskLoadAddr = KernelEndAddr - (round_to_page(RamdiskSize) + PageSize)`
+and `DeviceTreeLoadAddr = RamdiskLoadAddr - (2 MiB + PageSize)`. The arm64
+Image's `text_offset=0x80000` and the public `KERNEL_64BIT_LOAD_OFFSET=0x80000`
+are consistent with `PcdGet32(KernelLoadAddress)=0x80000`, i.e.
+`KernelLoadAddr=0x80080000` when `BaseMemory=0x80000000`, and the active
+pstore log reports a comparable decompressed footprint
+(`17,918K` code, `2,898K` rwdata, `8,116K` rodata, `8,192K` init, `5,592K`
+bss). The exact PCD values and the runtime RAM-partition table are not
+captured, so treat the header values as legacy hints and the computed layout
+as a sourced inference, not an observed runtime map.
 
 Both ELFs contain a structurally bounded, checksum-valid UEFI firmware volume:
 the ABL volume starts at file offset `0x3000` and has length `0x22000`; the
@@ -643,9 +655,10 @@ entry or Amber-specific boot result has been found.
 - What are the runtime DXE allocations and the SMEM RAM partition table's
   final effect on the pre-handoff map? `uefiplat.cfg` gives the configured
   map, but not the live `GetMemoryMap()` result.
-- How does `LinuxLoader` place the decompressed kernel and ramdisk, given that
-  the boot image's header ramdisk address would overlap a literally placed
-  decompressed Image? The pstore log does not print the physical addresses; a
+- What are the exact `KernelLoadAddress`/`RamdiskEndAddress` PCD values and
+  the runtime RAM-partition table that `LinuxLoader` uses to place the kernel,
+  ramdisk, and DTB? The public `BootLinux.c` algorithm and the binary's debug
+  strings agree, but the PCD values and the actual table are not captured; a
   UART capture or a memory-map probe is needed.
 - Which boot firmware partition on the connected handset matches the local
   stock package? Active `xbl_b` matches `xbl.img` from the package, including

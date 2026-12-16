@@ -899,6 +899,18 @@ been linked into a kernel, and has not run on hardware. A separate broad Make
 invocation using guessed profile flags failed in unrelated XNU files and could
 not replace the profile build as a whole-kernel check.
 
+A source-level ABI check against the sibling UniXNU DarwinBoot checkout now
+confirms the placement contract the draft relies on. When the exclusion table
+is enabled, DarwinBoot sets `boot_args.topOfKernelData` to `Address + Used`,
+after the kernel, boot arguments, ADT, and staged payload, and allocates a
+head of `Used + DARWIN_WINDOW_RESERVE(WindowSize)`. That reserve macro matches
+the draft's `max(window / 64, 32 MiB)`. DarwinBoot writes the table as ascending
+unaligned native-endian 64-bit `(base, size)` pairs; XNU copies it into boot
+memory before the VM page allocator consumes the map. This removes the
+source-level concern that the table copy overlaps the loaded ADT or ramdisk.
+It does not qualify the XNU patch, select the option in Amber's profile, or
+establish that a suitable span exists in Amber's runtime firmware map.
+
 ## SDM630 target kernel host link
 
 The scratch SDM630 XNU target now produces a linked ARM64 Mach-O executable.

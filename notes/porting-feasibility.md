@@ -230,9 +230,10 @@ dated 2020-04-06. A later publicly accessible commit,
 has `612b7ce2` as its direct parent and was committed 2020-06-17; it changes
 the camera OIS userspace-copy path. Its Makefile still declares 4.4.205, and
 its Amber defconfig still sets `CONFIG_LOCALVERSION="-lineageos"`. The
-canonical `LineageOS` `lineage-17.1` ref itself currently resolves to the older
-2019 commit `33abb692` (also 4.4.205), so the later SHA is a public successor
-snapshot rather than that ref's tip. These public sources are useful board
+canonical `LineageOS` `lineage-17.1` ref currently resolves to
+`33abb692`, a commit authored in 2019 and committed on 2021-03-19; its
+Makefile also declares 4.4.205. The later June 2020 SHA is an intermediate
+public board snapshot, not that ref's tip. These public sources are useful board
 references, but none matches the installed 4.4.206 release or its
 `-Amber@aosp+` suffix. A derivative, private source tree, or local build change
 is possible; no exact source commit has been established.
@@ -459,9 +460,13 @@ The kernel exposes `/sys/firmware/fdt` but no `/sys/firmware/efi` memory-map
 directory, so no runtime UEFI memory map/HOB was available to compare. The
 configured pre-handoff map is nevertheless now sourced: `uefiplat.cfg` defines
 each DDR region's base, size and post-handoff `MemoryType`, and the active
-`xbl_b` embeds the UEFI DXE core at `0x9fc00000`. What remains unknown is the
-runtime DXE allocation set, the SMEM RAM partition table's final effect, and
-the exact `GetMemoryMap()` descriptor list. Android reports 3,830,440 kB total
+`xbl_b` embeds the UEFI DXE core at `0x9fc00000`. The embedded config's SHA-256
+matches the public Qualcomm SDM660 `uefiplat.cfg` exactly. Its adjacent
+`RamPartitionTableLib` source reads the SMEM RAM partition table and adds
+system-memory SDRAM entries as `EfiConventionalMemory`, which supports a
+dynamic source for conventional ranges beyond the static rows. The active
+SMEM contents, runtime DXE allocations, and exact `GetMemoryMap()` descriptor
+list remain unknown. Android reports 3,830,440 kB total
 memory and 163,840 kB CMA. Keep the configured values as board candidates
 until a runtime capture confirms them; do not use them as final board
 constants. See the
@@ -901,12 +906,13 @@ run; it does not fall back to a smaller window.
 
 The pinned Amber XBL `uefiplat.cfg` explicitly labels a 148 MiB region
 (`0x94000000`–`0x9d400000`) as `Conv`. This alone is smaller than DarwinBoot's
-minimum/default 256 MiB allocation. Other RAM partition entries and UEFI
-reclassification may create a larger or adjacent conventional run, but the
-runtime map has not been captured. Therefore a 256 MiB contiguous allocation
-cannot be claimed from the static config. The candidate's 65.05 MiB segment
-span plus DarwinBoot's minimum 32 MiB table reserve needs at least about 97 MiB
-of contiguous head memory before the ADT and optional ramdisk are added; that
+minimum/default 256 MiB allocation. The matching public Qualcomm source reads
+the SMEM RAM partition table and adds its system-memory SDRAM ranges as
+conventional, so the static 148 MiB row is not the full map. The actual table,
+UEFI reclassification, and runtime map have not been captured; therefore a
+256 MiB contiguous allocation still cannot be claimed. The candidate's
+65.05 MiB segment span plus DarwinBoot's minimum 32 MiB table reserve needs
+at least about 97 MiB of contiguous head memory before the ADT and optional ramdisk are added; that
 is only the loaded head, not the current whole-window allocation requirement.
 
 DarwinBoot can instead allocate a head and span holes when the ADT includes

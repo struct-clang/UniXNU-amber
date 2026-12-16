@@ -539,6 +539,28 @@ to the text at `xbl_b` offset `0xa5852`, plus a `[RegisterMap]` and
 `0x86000000` (`0x200000`). These agree with the live FDT, the minimal ADT
 prototype's GICD/GICR tuples, and the GIC geometry already recorded.
 
+The public Qualcomm
+[`Sdm660Pkg/LA/uefiplat.cfg`](https://github.com/David112x/android-firmware-qti-sdm660/blob/b5e5bb9ed6c92442fd502b3e726d7c8024dc0763/boot_images/QcomPkg/Sdm660Pkg/LA/uefiplat.cfg)
+at repository commit `b5e5bb9ed6c92442fd502b3e726d7c8024dc0763` has the same
+SHA-256 (`4c74537e7e92f65c401afdc79168247b8ec9ace77f4c45db51177abfb6cdc6aa`)
+as the file extracted from active `xbl_b`. This pins the exact configuration
+text to a public Qualcomm source snapshot, but not the complete active XBL
+build: the public source identifies a later `BOOT.XF.1.4-00280` build family,
+while Amber's embedded build label is `BOOT.XF.1.4-00270-S660LZB-2`.
+
+The same source snapshot's
+[`RamPartitionTableLib.c`](https://github.com/David112x/android-firmware-qti-sdm660/blob/b5e5bb9ed6c92442fd502b3e726d7c8024dc0763/boot_images/QcomPkg/Library/RamPartitionTableLib/RamPartitionTableLib.c)
+shows the dynamic side of the map: it reads
+`SMEM_USABLE_RAM_PARTITION_TABLE`, filters entries to system-memory SDRAM,
+uses `available_length` for version 2 (or `length` for version 1), and records
+those ranges as `EfiConventionalMemory`. The version 1 path also trims 2 MiB
+when a region ends exactly at 4 GiB. This makes additional conventional DDR
+ranges beyond the 14 static config rows an expected source-code path. The
+active XBL contains the matching RAM-partition-table strings and the static
+config, but neither the active SMEM table nor the runtime HOB/UEFI map has been
+captured; the public implementation is corroborating source, not a byte-for-
+byte match for the active firmware.
+
 The `[MemoryMap]` `MemoryType` column is the configured post-handoff intent:
 `Conv` for `DXE Heap` (conventional/free), `BsData` for `FV Region`,
 `UEFI FD`, `SEC Heap`, `CPU Vectors`, `MMU PageTables`, and `UEFI Stack`

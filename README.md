@@ -61,8 +61,11 @@ number or account data is recorded here.
    instead of relying on the donor bundle.
 4. Build Amber's UEFI launch path before capturing its runtime map. The
    combined map/HOB probe compiles in an isolated workspace, but the tracked
-   board is host-only and has no firmware or boot-image configuration. Add the
-   device-specific firmware package and boot-image settings, then pack and
+   board is host-only and has no firmware or boot-image configuration. The
+   public SDM660 EDK2 tree matches selected CPU, GIC, timer, vector, and stack
+   constants, but its 32 MiB FD placement and DXE memory map differ from
+   Amber's 3 MiB FD and 148 MiB configured heap. Use it as a code scaffold and
+   implement Amber-specific DSC/FDF and memory-map libraries; then pack and
    inspect a one-shot candidate. Capture ABL's `UpdateSplashMemInfo` input and
    output, then the runtime memory map/HOB, to confirm whether its framebuffer
    size creates the live 35 MiB node and whether the `0x000ff000` tail is

@@ -67,6 +67,37 @@ Amber values and must not be copied into an Amber config without independent
 device evidence. This may provide code to compare after controller and
 firmware-interface compatibility is established; it is not an SDM630 port.
 
+### SDM660 EDK2 scaffold comparison (2026-12-16)
+
+I inspected the public `edk2-msm` `master` snapshot at commit
+[`e1952621`](https://github.com/edk2-porting/edk2-msm/tree/e1952621f419f8db60ed28271264e1b5184c571d).
+Its SDM660 DSC shares several independently verified Amber architectural
+inputs: eight cores in two clusters, a 19.2 MHz architectural timer with
+secure/non-secure physical PPIs 17/18, GICD/GICR bases `0x17a00000` and
+`0x17b00000`, CPU vectors at `0x9ff8c000`, UEFI stack at `0x9ff90000` with
+size `0x40000`, and framebuffer start `0x9d400000`. The corresponding DSC
+values are in
+[`sdm660.dsc`](https://github.com/edk2-porting/edk2-msm/blob/e1952621f419f8db60ed28271264e1b5184c571d/Platform/Qualcomm/sdm660/sdm660.dsc#L25-L58);
+Amber's matched values come from the live FDT and the active XBL
+[`uefiplat.cfg`](./amber-device.md#abl-and-xbl-uefi-structure-host-only-analysis-2026-12-07).
+These constants are candidates for shared architectural code, not proof that
+the entire SDM660 platform libraries are compatible.
+
+The platform's placement and memory assumptions do not match Amber. Its
+[`sdm660.conf`](https://github.com/edk2-porting/edk2-msm/blob/e1952621f419f8db60ed28271264e1b5184c571d/configs/sdm660.conf)
+sets FD base/size to `0xce000000`/`0x02000000` (32 MiB); Amber's XBL map
+places its UEFI FD at `0x9fc00000` with size `0x00300000` (3 MiB). The SDM660
+DSC places a `0x2e000000` DXE pool at `0xa0000000`, whereas Amber's active
+XBL config marks `0x94000000`–`0x9d400000` as its 148 MiB conventional DXE
+heap. The SDM660
+[`PlatformMemoryMapLib.c`](https://github.com/edk2-porting/edk2-msm/blob/e1952621f419f8db60ed28271264e1b5184c571d/Silicon/Qualcomm/sdm660/Library/PlatformMemoryMapLib/PlatformMemoryMapLib.c#L8-L47)
+also assigns different HOB ownership to the low RAM, PIL region, display,
+firmware-volume, and RAM-partition ranges. Its values cannot safely fill
+Amber's missing memory map or firmware package. The public source is a useful
+architectural and build-structure scaffold, but Amber needs its own DSC/FDF,
+platform libraries, and memory-map implementation based on Amber evidence and
+runtime HOB capture before a device-specific UEFI FD can be qualified.
+
 UniXNU's [SoC support guide](https://unixnu.com/porting/soc-support) says to
 compare SoC resources and platform operations, then either select a matching
 shared SoC repository or create one before finishing the device repository.

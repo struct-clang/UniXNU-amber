@@ -336,6 +336,17 @@ That supports a pre-kernel UEFI/ABL fixup as the leading explanation. Since
 the public source is 4.4.205 and the installed kernel is 4.4.206, the exact
 fixup stage is still an inference.
 
+The 2026-12-16 `dmesg` also contains
+`mdss_mdp_splash_parse_dt: splash mem child node is not present`. In the
+closest public Yandex source, that message is emitted when the current
+framebuffer node lacks its nested `qcom,cont-splash-memory` node. The handler
+only emits the follow-up "no rsvd mem found" error when continuous splash is
+enabled for that framebuffer; otherwise it clears the error and returns. The
+log does not identify which framebuffer produced it, and the captured log has
+no such follow-up error. Treat it as a generic framebuffer probe message, not
+evidence that the primary panel's splash node was changed or ignored
+([source at `612b7ce2`](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/612b7ce2c1039b9a099a417e33fa6a4e6ac44dca/drivers/video/fbdev/msm/mdss_mdp_splash_logo.c#L645-L710)).
+
 UniXNU's documented device flow still builds a device-specific Mu-Silicium
 firmware volume and packages it with BootShim, a firmware device tree and a
 payload ramdisk in an Android boot image. That flow needs verified board

@@ -319,6 +319,36 @@ results for the pre-handoff map, not proof that no firmware log exists
 elsewhere. The device later dropped off ADB, so no further reads were possible
 in this session.
 
+### ABL splash reservation fixup
+
+Static analysis of the active ABL's extracted AArch64 `LinuxLoader` explains
+how the live splash size can diverge from the selected DTB. The inner PE image
+has SHA-256
+`2b37be391b70d687b120471f95874dde606e63fd057c974f76230a8f03b250f5`. Its
+disassembly contains a single routine with the same diagnostic strings and
+control flow as Qualcomm's public
+[`UpdateSplashMemInfo()` implementation](https://gitlab.com/Codeaurora/abl_tianocore_edk2/-/blob/7cbbe2bcdf354c1a65712b040b2c0763f26f08f1/QcomModulePkg/Library/BootLib/UpdateDeviceTree.c)
+(branch `uefi.lnx.6.4.9.r1-rel`, commit
+`7cbbe2bcdf354c1a65712b040b2c0763f26f08f1`). This is a matching reference
+implementation, not proof that the vendor built ABL from that exact commit.
+
+The routine reads the UEFI variable `DisplaySplashBufferInfo`, finds
+`/reserved-memory/splash_region`, requires a 16-byte `reg` property in the
+format `<0x0 FBAddress 0x0 FBSize>`, replaces the address and size cells with
+`uFrameAddr` and `uFrameSize`, then writes the property in place. The active
+binary includes the corresponding `GetVariable` path, 16-byte size check,
+before/after diagnostics, and write path. This verifies that ABL has a
+pre-kernel fixup capable of producing the live `0x9d400000/0x02300000` node.
+It makes the display-buffer size supplied through that UEFI variable the
+leading explanation for the 35 MiB result.
+
+The phone-side live FDT and Android memory map do not show whether this
+routine succeeded during the captured boot, what `uFrameSize` contained, or
+whether the resulting HOB reservation matched the updated FDT. The `0x000ff000`
+gap is still verified only as System RAM after Linux handoff; do not treat it
+as pre-handoff free memory. A runtime ABL log or pre-kernel capture is still
+needed to close those points.
+
 ## Local stock-firmware package inspection
 
 A user-provided stock-firmware archive (`stock-firmware-2020-10-23.tar.bz2`)
@@ -572,10 +602,12 @@ DFPS page but shortens splash to `0x02300000`, leaving `0x000ff000` between
 them. Android's `/proc/iomem` classifies that interval as System RAM after
 handoff. Together these readings show a post-XBL difference: the stock XBL
 configuration intends the full 36 MiB to be reserved, while the live Linux
-description exposes nearly 1 MiB less as reserved. A pre-kernel FDT/reservation
-fixup is the leading explanation; the exact stage and whether the live UEFI
-HOB followed the static XBL configuration remain unverified. Do not use the
-XBL strings as final UniXNU memory constants.
+description exposes nearly 1 MiB less as reserved. The active ABL's
+`UpdateSplashMemInfo` routine is now identified as a pre-kernel fixup capable
+of shortening the splash `reg` using `DisplaySplashBufferInfo`; whether it
+succeeded during this boot and whether the live UEFI HOB followed the static
+XBL configuration remain unverified. Do not use the XBL strings as final
+UniXNU memory constants.
 
 The public Yandex `lineage-17.1` SDM630 base DTS defines `splash_region` at
 `0x9d400000` with size `0x023ff000`, followed by a 4 KiB `dfps_data_mem` at

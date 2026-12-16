@@ -313,9 +313,15 @@ The live FDT reports splash `0x9d400000/0x02300000` and DFPS
 live `/proc/iomem` classifies the containing range
 `0x94b00000–0xafffffff` as System RAM, and the kernel log confirms the 35 MiB
 splash and final 4 KiB DFPS reservations. Therefore Android manages this gap
-as System RAM after handoff. The exact UEFI/ABL stage that changed the splash
-size remains unknown, as does the interval's ownership before handoff; do not
-reuse it for UniXNU without the pre-handoff memory map.
+as System RAM after handoff. Static analysis of the active ABL `LinuxLoader`
+confirms a pre-kernel `UpdateSplashMemInfo` routine that reads the
+`DisplaySplashBufferInfo` UEFI variable and replaces the address and size cells
+in `/reserved-memory/splash_region/reg`. The matching public Qualcomm
+implementation is pinned in [`amber-device.md`](amber-device.md). This makes
+the variable's framebuffer size the leading explanation for the 35 MiB node,
+but no runtime ABL log confirms that this routine succeeded on the captured
+boot or what size it received. The gap's ownership before handoff remains
+unknown; do not reuse it for UniXNU without the pre-handoff memory map.
 
 The active XBL and ABL images are the supplied stock `xbl.img`/`abl.img`
 followed by zero padding to their partition sizes. The XBL embedded
@@ -324,17 +330,18 @@ followed by zero padding to their partition sizes. The XBL embedded
 indicates that the XBL build intends the full 36 MiB display interval to be
 reserved before the OS starts. The stored Android FDT fills that span with
 splash plus the DFPS page; the live FDT and Linux `/proc/iomem` leave almost
-1 MiB of it available to Linux. The leading explanation is a pre-kernel
-FDT/reservation fixup that reduces the splash node. The exact fixup stage and
-the live UEFI HOB remain unknown, so the static XBL config is strong source
-evidence for intent rather than a runtime map.
+1 MiB of it available to Linux. The active ABL's `UpdateSplashMemInfo` routine
+provides a concrete pre-kernel fixup that rewrites the splash range from a UEFI
+variable. Its runtime success, the variable's value, and the live UEFI HOB
+remain unknown, so the static XBL config is evidence of intent rather than a
+runtime map.
 
 The later public board-specific source implements `/sys/firmware/fdt` as a
 read of `initial_boot_params` and CRC-checks the blob before exposing it
 ([`drivers/of/fdt.c` at `a054ec2`](https://github.com/LineageOS/android_kernel_yandex_sdm660/blob/a054ec2ac9b403ea9ae0bd3501471726c640d749/drivers/of/fdt.c#L1195-L1219)).
-That supports a pre-kernel UEFI/ABL fixup as the leading explanation. Since
-the public source is 4.4.205 and the installed kernel is 4.4.206, the exact
-fixup stage is still an inference.
+That supports an earlier UEFI/ABL edit to the FDT before Linux exposes it.
+Since the public source is 4.4.205 and the installed kernel is 4.4.206, it does
+not independently identify which DTB source or confirm the runtime fixup.
 
 The 2026-12-16 `dmesg` also contains
 `mdss_mdp_splash_parse_dt: splash mem child node is not present`. In the
@@ -439,11 +446,14 @@ uses a `0x02300000` splash range and a 1 MiB DFPS region at `0x9f700000`.
 The live tree combines the 35 MiB splash size seen in that SDM660 snapshot
 with the final-page DFPS address seen in the newer SDM630 layout. This is
 consistent with differing source layering, source revision, or an overlay;
-the exact loaded input is unknown. The matching-model DTB candidate in the
-user-provided stock `boot.img` has the Yandex base-DTS layout, so that stock
-image alone does not explain the live difference. The `0x000ff000` gap has no
-named reserved-memory node. Android reports it as System RAM after handoff;
-that does not establish ownership during the earlier UEFI/ABL handoff.
+the exact selected appended DTB is unknown. The matching-model DTB candidate
+in the user-provided stock `boot.img` has the Yandex base-DTS layout, so that
+stock image alone does not explain the live difference. Active ABL disassembly
+now identifies `UpdateSplashMemInfo`, which can explain the 35 MiB size by
+copying the `DisplaySplashBufferInfo` framebuffer size into the live FDT; its
+runtime input and success are not captured. The `0x000ff000` gap has no named
+reserved-memory node. Android reports it as System RAM after handoff; that
+does not establish ownership during the earlier UEFI/ABL handoff.
 
 The kernel exposes `/sys/firmware/fdt` but no `/sys/firmware/efi` memory-map
 directory, so no runtime UEFI memory map/HOB was available to compare. The
@@ -594,8 +604,8 @@ from this probe, and no special-mode reboot or device boot was attempted.
 
 | Item | Status | Next concrete step |
 | --- | --- | --- |
-| Exact active Android DTB/DTBO source | Active `boot_b` exactly matches the matching OTA image. Its embedded Amber FDT is confirmed; the live FDT changes only the splash `reg` size. `dtb_idx`/`dtbo_idx` remain empty. The stock boot image's kernel is an `Image.gz-dtb` container: one 11.5 MB gzip member followed by 111 concatenated FDTs, including the live `Qualcomm Technologies, Inc. SDM 630 PM660 + PM660L MTP` / `qcom,sdm630-mtp` model. The bootloader selects an appended DTB by matching the `qcom,msm-id`/`qcom,board-id`/`qcom,pmic-id` triple and then fixes it up, rather than reading a `dtbo` partition; that is why `dtb_idx` is empty. | Identify which appended DTB the active bootloader selects and the exact fixup sequence; compare against the pre-handoff FDT if accessible. |
-| Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff. `uefiplat.cfg` marks the whole 36 MiB display span `LdData`, so the configured pre-handoff owner is the display reservation; the stage that shortened the live splash node is unknown. | Capture the runtime `GetMemoryMap()` and the pre-handoff FDT to see whether the gap was still display-reserved or already freed; do not treat post-handoff classification as pre-handoff evidence. |
+| Exact active Android DTB/DTBO source | Active `boot_b` exactly matches the matching OTA image. Its embedded Amber FDT is confirmed; the live FDT changes only the splash `reg` size. `dtb_idx`/`dtbo_idx` remain empty. The stock boot image's kernel is an `Image.gz-dtb` container: one 11.5 MB gzip member followed by 111 concatenated FDTs, including the live `Qualcomm Technologies, Inc. SDM 630 PM660 + PM660L MTP` / `qcom,sdm630-mtp` model. The bootloader selects an appended DTB by matching the `qcom,msm-id`/`qcom,board-id`/`qcom,pmic-id` triple and then fixes it up, rather than reading a `dtbo` partition; that is why `dtb_idx` is empty. The active ABL statically contains the matching Qualcomm `UpdateSplashMemInfo` flow, which updates the splash `reg` from `DisplaySplashBufferInfo`. | Capture the pre-kernel ABL log or FDT to prove that the routine succeeded and identify the selected DTB and runtime framebuffer size. |
+| Ownership of the `0x000ff000` display gap | Verified as System RAM by Android `/proc/iomem` after handoff. `uefiplat.cfg` marks the whole 36 MiB display span `LdData`. The active ABL can shorten the splash node using its `DisplaySplashBufferInfo` variable, but the live UEFI HOB and pre-handoff owner of the released tail are unknown. | Capture the runtime `GetMemoryMap()` and HOB descriptors around `UpdateSplashMemInfo()` to see whether the gap remained reserved or became available before `ExitBootServices()`; do not treat post-handoff classification as pre-handoff evidence. |
 | Runtime UEFI memory map/HOB | Android does not expose it (`CONFIG_EFI` disabled; `/sys/firmware/efi` absent). The configured map is now sourced from `uefiplat.cfg` in the XBL UEFI volume: 14 DDR regions with `Conv`/`Reserv`/`BsData`/`LdData`/`RtData` types, plus the MMIO register map. The active `abl_b` is a UEFI `LinuxLoader` debug build that calls `GetMemoryMap`/`ExitBootServices`, asserts on a HOB list, and locates `EFI_RAMPARTITION_PROTOCOL`; `xbl_b` embeds the `0x9fc00000` DXE core. The runtime DXE allocations, the SMEM RAM partition table's final effect, and the actual descriptor list are still uncaptured. A root ADB check found `/sys/kernel/debug/smem/mem`, but it returns `SMEM_HEAP_INFO is NULL`; the `logfs` partition is an empty FAT12 volume, `logdump` is zero-filled, and `smem_log` carries modem QCSI/QCCI traffic. The combined map/HOB probe compiles in a disposable UniXNU copy against Mu_Basecore `release/202608`. Amber's tracked board is host-only, lacks firmware and boot-image configuration, and the upstream Mu-Silicium status list has no Amber/SDM630 entry. No runtime map or HOB list has been captured. | Build and inspect a device-specific UEFI firmware volume, UniXNU configuration, payload and Android boot image; then use a supported non-persistent launch to capture `GetMemoryMap()` and HOB descriptors before `ExitBootServices()`. |
 | XNU CPU startup | Make-built and pipeline SDM630 kernels use eight CPU slots and an Affinity1 reset path. Android reports all eight CPUs online across two four-core Affinity1 groups; PSCI 1.0 uses SMC, and Linux brings up all eight. The live FDT has two `l2-cache` nodes, one per group. The host probe now models two AFF1 clusters without `HAS_CLUSTER`, which also gives the exception-entry `cluster_offsets` table a correct AFF1 index; runtime scheduler and processor-set behavior is unverified. `__start` and the ArmCpu secondary-start code are present in the image. UEFI handoff state, CPUECTLR_EL1.SMPEN state, EL1 write permission, and actual XNU startup are unverified. | Confirm the two-cluster parser and processor-set creation on the phone; confirm EL3 SMPEN setup or EL1 access grant and safe per-core write; verify PSCI CPU_ON and secondary startup before using additional cores. |
 | Early XNU GIC and timer setup | The Make-built image contains the SDM630 GICv3 path, `ArmCpu`, `ArmDTPlatform`, and `arm64_platform_sleep_hook`. ADT structural prerequisites for the generic platform expert are provided by the existing converter. The legacy `pe_arm_map_interrupt_controller()` path still expects a `master` controller and MMIO timer; its failure return is ignored, but legacy timebase registration is skipped. | Determine whether the generic timer and ArmCpu path fully replace legacy `ml_init_timebase()` setup; confirm runtime platform configuration, GIC Group 0/Group 1 ownership, and PPI delivery before a device boot. |

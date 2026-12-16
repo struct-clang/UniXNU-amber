@@ -63,8 +63,9 @@ number or account data is recorded here.
    capture the UEFI memory map/HOB before OS handoff; the live Android map only
    establishes that the `0x000ff000` gap is System RAM after handoff.
 5. Locate a verifiable source archive or build manifest for the matching
-   2020-07-24 Android package to pin the exact kernel source commit; the closest
-   public board-specific source remains 4.4.205.
+   2020-07-24 Android package to pin the exact kernel source commit; the
+   closest identified public board-specific snapshot is `a054ec2` (4.4.205),
+   while the installed kernel is 4.4.206.
 6. Locate a matching UniXNU SDM630 shared layer or define what a new one needs;
    keep SDM660 reuse limited to individually checked interfaces.
 7. Add an Amber board description and bring-up notes with citations for every

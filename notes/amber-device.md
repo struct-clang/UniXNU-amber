@@ -129,12 +129,12 @@ Thus Android's final memory map treats the 0x000ff000 interval as
 Linux-managed System RAM; this does not establish its ownership before the
 UEFI-to-ABL/kernel handoff or make it a safe UniXNU allocation.
 
-The closest public kernel branch implements `/sys/firmware/fdt` as a read of
-`initial_boot_params` and CRC-checks the blob before exposing it
-([`drivers/of/fdt.c` at the public branch tip](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/612b7ce2c1039b9a099a417e33fa6a4e6ac44dca/drivers/of/fdt.c#L1195-L1219)).
+The later public board-specific source implements `/sys/firmware/fdt` as a
+read of `initial_boot_params` and CRC-checks the blob before exposing it
+([`drivers/of/fdt.c` at `a054ec2`](https://github.com/LineageOS/android_kernel_yandex_sdm660/blob/a054ec2ac9b403ea9ae0bd3501471726c640d749/drivers/of/fdt.c#L1195-L1219)).
 That supports a pre-kernel bootloader/ABL FDT fixup as the leading explanation
-for the splash change. Since that source is 4.4.205 and the installed kernel
-is 4.4.206, the specific fixup stage remains unproven.
+for the splash change. That public source is 4.4.205 while the installed
+kernel is 4.4.206, so the specific fixup stage remains unproven.
 
 After the reads, `adb unroot` restarted ADB as non-root; `adb shell id`
 confirmed UID 2000 (`shell`). No device partition or setting was changed by

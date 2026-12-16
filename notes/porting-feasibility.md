@@ -222,16 +222,20 @@ candidates for review, not yet as Amber UniXNU board settings.
 
 The installed Android build reports `ro.lineage.version` as
 `Optimized-LineageOS-17.1-20200724-Version` and the running kernel as
-`4.4.206-Amber@aosp+`. The public Yandex kernel `lineage-17.1` branch currently
-ends at commit
+`4.4.206-Amber@aosp+`. The `DevelopedInside` `lineage-17.1` mirror branch
+points to commit
 [`612b7ce2`](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/tree/612b7ce2c1039b9a099a417e33fa6a4e6ac44dca),
-dated 2020-04-06. At that commit the kernel Makefile says 4.4.205 and the
-Amber defconfig sets `CONFIG_LOCALVERSION="-lineageos"`. The installed build
-is one stable patch version newer and has the different suffix
-`-Amber@aosp+`; the public branch tip therefore is not an exact match for the
-installed kernel. It remains the closest identified public board-specific
-source. A derivative, private source tree, or local build change is possible,
-but no exact source commit has been established.
+dated 2020-04-06. A later publicly accessible commit,
+[`a054ec2`](https://github.com/LineageOS/android_kernel_yandex_sdm660/commit/a054ec2ac9b403ea9ae0bd3501471726c640d749),
+has `612b7ce2` as its direct parent and was committed 2020-06-17; it changes
+the camera OIS userspace-copy path. Its Makefile still declares 4.4.205, and
+its Amber defconfig still sets `CONFIG_LOCALVERSION="-lineageos"`. The
+canonical `LineageOS` `lineage-17.1` ref itself currently resolves to the older
+2019 commit `33abb692` (also 4.4.205), so the later SHA is a public successor
+snapshot rather than that ref's tip. These public sources are useful board
+references, but none matches the installed 4.4.206 release or its
+`-Amber@aosp+` suffix. A derivative, private source tree, or local build change
+is possible; no exact source commit has been established.
 
 A current remote-reference check of the public `vm03` and `Igor1974` mirrors
 found only older Amber branches whose Makefiles report 4.4.181, with no
@@ -325,9 +329,9 @@ FDT/reservation fixup that reduces the splash node. The exact fixup stage and
 the live UEFI HOB remain unknown, so the static XBL config is strong source
 evidence for intent rather than a runtime map.
 
-The closest public kernel branch implements `/sys/firmware/fdt` as a read of
-`initial_boot_params` and CRC-checks the blob before exposing it
-([`drivers/of/fdt.c` at the public branch tip](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/blob/612b7ce2c1039b9a099a417e33fa6a4e6ac44dca/drivers/of/fdt.c#L1195-L1219)).
+The later public board-specific source implements `/sys/firmware/fdt` as a
+read of `initial_boot_params` and CRC-checks the blob before exposing it
+([`drivers/of/fdt.c` at `a054ec2`](https://github.com/LineageOS/android_kernel_yandex_sdm660/blob/a054ec2ac9b403ea9ae0bd3501471726c640d749/drivers/of/fdt.c#L1195-L1219)).
 That supports a pre-kernel UEFI/ABL fixup as the leading explanation. Since
 the public source is 4.4.205 and the installed kernel is 4.4.206, the exact
 fixup stage is still an inference.
@@ -558,7 +562,7 @@ separate HOB-list dump remains unimplemented.
 | XNU CPU startup | Make-built and pipeline SDM630 kernels use eight CPU slots and an Affinity1 reset path. Android reports all eight CPUs online across two four-core Affinity1 groups; PSCI 1.0 uses SMC, and Linux brings up all eight. The live FDT has two `l2-cache` nodes, one per group. The host probe now models two AFF1 clusters without `HAS_CLUSTER`, which also gives the exception-entry `cluster_offsets` table a correct AFF1 index; runtime scheduler and processor-set behavior is unverified. `__start` and the ArmCpu secondary-start code are present in the image. UEFI handoff state, CPUECTLR_EL1.SMPEN state, EL1 write permission, and actual XNU startup are unverified. | Confirm the two-cluster parser and processor-set creation on the phone; confirm EL3 SMPEN setup or EL1 access grant and safe per-core write; verify PSCI CPU_ON and secondary startup before using additional cores. |
 | Early XNU GIC and timer setup | The Make-built image contains the SDM630 GICv3 path, `ArmCpu`, `ArmDTPlatform`, and `arm64_platform_sleep_hook`. ADT structural prerequisites for the generic platform expert are provided by the existing converter. The legacy `pe_arm_map_interrupt_controller()` path still expects a `master` controller and MMIO timer; its failure return is ignored, but legacy timebase registration is skipped. | Determine whether the generic timer and ArmCpu path fully replace legacy `ml_init_timebase()` setup; confirm runtime platform configuration, GIC Group 0/Group 1 ownership, and PPI delivery before a device boot. |
 | Reproducible XNU host link | Both paths now complete. The Make path built SDM630 with ArmCpu, ArmDTPlatform, source corecrypto, and the local kernel SDK `libfirehose_kernel`; the regular `unixnu build kernel` path selects `machine_config = "SDM630"` from the committed `pipeline/device` probe, applies all 64 patches (including the two-cluster draft), builds the archive set, links the kernel, and runs the profile prelink. Both output identities are recorded below. | Retain the Make-built kernel as the reference and use the pipeline outputs; the remaining link work is an Amber board profile and a donor-free component set, not the build mechanism. |
-| Exact running kernel source revision | Binary identity is verified against the matching OTA: 4.4.206, `-Amber@aosp+`, 2020-07-23 build time, and Amber/SDM630 config. Closest public board-specific source remains Yandex `lineage-17.1` commit `612b7ce2` (4.4.205, `-lineageos`). The published [Yandex kernel source snapshot](https://github.com/yandex/YNDX000SB_kernel/commit/5af9ab2df5b6bad38e174501671d339e93f50232) dates to 2019-01-17 and its [Makefile](https://github.com/yandex/YNDX000SB_kernel/blob/5af9ab2df5b6bad38e174501671d339e93f50232/msm-4.4/Makefile) declares 4.4.78, so it is much older than the installed kernel. Exact source commit remains unknown. | Locate a verifiable source archive or build manifest for this exact package; until then treat the Lineage 4.4.205 branch as the closest reference, not its exact source. |
+| Exact running kernel source revision | Binary identity is verified against the matching OTA: 4.4.206, `-Amber@aosp+`, 2020-07-23 build time, and Amber/SDM630 config. The closest identified public board-specific snapshot is `a054ec2`, a public 4.4.205 successor to the `DevelopedInside` mirror tip `612b7ce2`; its Amber defconfig remains `-lineageos`. The canonical LineageOS branch ref is older. The published [Yandex kernel source snapshot](https://github.com/yandex/YNDX000SB_kernel/commit/5af9ab2df5b6bad38e174501671d339e93f50232) dates to 2019-01-17 and its [Makefile](https://github.com/yandex/YNDX000SB_kernel/blob/5af9ab2df5b6bad38e174501671d339e93f50232/msm-4.4/Makefile) declares 4.4.78, so it is much older than the installed kernel. Exact source commit remains unknown. | Locate a verifiable source archive or build manifest for this exact package; use `a054ec2` as the nearest public board snapshot, not as the exact 4.4.206 source. |
 | SDM630 shared SoC layer | No public upstream SDM630 layer was found: checked EDK2 source has SDM660 but no SDM630 package, and only individually matching GIC, timer, and SDHCI facts support limited reuse. A 2026-12-07 recheck of [`edk2-porting/edk2-msm`](https://github.com/edk2-porting/edk2-msm/tree/master/Silicon/Qualcomm) master still lists `sdm660`, `sdm670`, `sdm845`, `sm6225`, `sm6375`, `sm7125`, `sm7150`, `sm7325`, `sm8150`, `sm8250`, `sm8350`, `sm8475` and `sm8550`, but no `sdm630` directory. The repo-local `pipeline/soc` feed is a provisional probe, not a reviewed shared layer. | Publish the probe as a pinned SDM630 repository, or establish a compatible upstream package before selecting reusable code; keep hardware operations sourced and unverified until device evidence exists. |
 | Amber board configuration and image | Not started; the configured UEFI map, MMIO register map, UEFI FD base/size (`0x9fc00000`/`0x300000`), and boot-image offsets are sourced, but runtime DXE allocations, the SMEM RAM partition table, and the exact required boot-image settings are not verified. | Fill sourced fields from `uefiplat.cfg` and the stock boot header, mark the runtime-only values unverified, then host-build and inspect the image before any device boot experiment. |
 | UniXNU boot stages on Amber | Not tested. No Amber image has been booted. | Prepare a reviewed, non-persistent boot plan after a valid board image exists; record stage logs before updating tracker statuses. |
@@ -681,11 +685,11 @@ sequence, but the linked kernel does not contain it, and no register access or
 device startup was tested. Do not enable the block until the EL3 access grant
 is established; a denied access would trap during early boot.
 
-The closest public board-specific [Yandex Linux source](https://github.com/DevelopedInside/android_kernel_yandex_sdm660/tree/612b7ce2c1039b9a099a417e33fa6a4e6ac44dca)
-uses generic `__cpu_setup` for primary and secondary processors. At that
-revision, the inspected `head.S`, `proc.S`, and `smp.c` paths did not contain
-an SMPEN register write. This is a negative search in the 4.4.205 reference,
-not proof about the installed 4.4.206 kernel or Qualcomm firmware.
+The closest public board-specific [Yandex Linux source snapshot](https://github.com/LineageOS/android_kernel_yandex_sdm660/tree/a054ec2ac9b403ea9ae0bd3501471726c640d749)
+uses generic `__cpu_setup` for primary and secondary processors. A search of
+its reachable `head.S`, `proc.S`, and `smp.c` paths found no SMPEN register
+write. This is a negative search in a public 4.4.205 reference, not proof
+about the installed 4.4.206 kernel or Qualcomm firmware.
 
 The prototype patch was originally scoped by a temporary Amber SoC series and
 used the inherited BCM2837 machine block and `BCM2837` assembly define as a

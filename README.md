@@ -48,10 +48,11 @@ number or account data is recorded here.
    256 MiB minimum needs one contiguous conventional-memory run with the pinned
    iOS 17 profile; the explicitly configured DXE heap is 148 MiB, and the
    runtime map is unknown. The alternative excluded-range path needs a real
-   backport to XNU 10063.141.1: a host dry run of the XNU 12377 patch leaves
-   both the physical-aperture mapping and page-array handling incomplete, and
-   the loader's `memSizeActual` requires the associated boot-memory accounting
-   fix. Capture a qualifying runtime map or finish and qualify that backport.
+   backport to XNU 10063.141.1: the source-aligned draft at
+   [`drafts/amber-xnu10063-window-memory.patch`](drafts/amber-xnu10063-window-memory.patch)
+   compiles its five changed C files with the recorded probe commands, but it
+   is not in the profile or linked into a kernel. Capture a qualifying runtime
+   map or complete and qualify that backport.
 3. Replace the donor prelink components with an Amber-viable driver path. The
    pinned iPadOS 17.7.11 kernelcache matches its profile hash and the profile
    prelink parameters now assemble through `unixnu build`, but its 30 components

@@ -883,6 +883,18 @@ conventional run, or a separately reviewed and build-qualified backport of the
 excluded-range ABI and its accounting fix to XNU 10063.141.1, followed by
 corresponding profile selection. Neither path is qualified yet.
 
+A port-specific draft is now in
+[`drafts/amber-xnu10063-window-memory.patch`](../drafts/amber-xnu10063-window-memory.patch).
+It applies cleanly to the generated iOS 17.7.11 SDM630 probe source after that
+tree's existing patches. Using each object's compile command recorded by the
+successful probe build, all five changed C translation units compile with zero
+errors; `nm` also shows the new excluded-range and boot-memory accounting
+symbols are present and referenced across the expected objects. This is
+compile-only evidence: the draft is not in the profile patch series, has not
+been linked into a kernel, and has not run on hardware. A separate broad Make
+invocation using guessed profile flags failed in unrelated XNU files and could
+not replace the profile build as a whole-kernel check.
+
 ## SDM630 target kernel host link
 
 The scratch SDM630 XNU target now produces a linked ARM64 Mach-O executable.

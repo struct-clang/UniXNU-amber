@@ -277,7 +277,9 @@ The handset reappeared over USB ADB in Android 10, build
 `Optimized-LineageOS-17.1-20200724-Version`, with slot `_b` active and kernel
 `4.4.206-Amber@aosp+`. `adb root` successfully restarted the debugging daemon
 as UID 0. No reboot, fastboot command, image boot, partition read/write, or
-flash was performed. The live FDT still exposes the same splash/DFPS nodes;
+flash was performed. The live FDT remains 304,997 bytes with SHA-256
+`5406abaed457f49d5ea4a0b56992153cd6b5c22ee27b55bc09b9989854909837`, byte-
+identical to the 2026-12-06 capture. It still exposes the same splash/DFPS nodes;
 `dmesg` reports `splash_region` at `0x9d400000` with size 35 MiB and
 `dfps_data_mem` at `0x9f7ff000` with a 4 KiB reservation (printed as 0 MiB by
 the driver's integer-MiB log). It also logs continuous splash enabled and

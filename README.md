@@ -44,21 +44,26 @@ number or account data is recorded here.
    the phone, establish SMPEN access before enabling caches, integrate a
    complete board/profile path, and keep sleep disabled until its wake path is
    implemented.
-2. Replace the donor prelink components with an Amber-viable driver path. The
+2. Resolve DarwinBoot's XNU memory window before an Amber boot attempt. Its
+   256 MiB minimum needs one contiguous conventional-memory run with the pinned
+   iOS 17 profile; the explicitly configured DXE heap is 148 MiB, and the
+   runtime map is unknown. Either capture a qualifying run or review a
+   backport of excluded-range support to XNU 10063.141.1.
+3. Replace the donor prelink components with an Amber-viable driver path. The
    pinned iPadOS 17.7.11 kernelcache matches its profile hash and the profile
    prelink parameters now assemble through `unixnu build`, but its 30 components
    are iPad board drivers and the tool output is deliberately unqualified.
    Define which platform components can be replaced by an SDM630/Amber layer
    instead of relying on the donor bundle.
-3. Determine which pre-kernel stage changes the stored splash reservation and
+4. Determine which pre-kernel stage changes the stored splash reservation and
    capture the UEFI memory map/HOB before OS handoff; the live Android map only
    establishes that the `0x000ff000` gap is System RAM after handoff.
-4. Locate a verifiable source archive or build manifest for the matching
+5. Locate a verifiable source archive or build manifest for the matching
    2020-07-24 Android package to pin the exact kernel source commit; the closest
    public board-specific source remains 4.4.205.
-5. Locate a matching UniXNU SDM630 shared layer or define what a new one needs;
+6. Locate a matching UniXNU SDM630 shared layer or define what a new one needs;
    keep SDM660 reuse limited to individually checked interfaces.
-6. Add an Amber board description and bring-up notes with citations for every
+7. Add an Amber board description and bring-up notes with citations for every
    hardware-specific value, then validate each stage with logs from the actual
    handset before marking it working.
 

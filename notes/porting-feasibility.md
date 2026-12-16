@@ -837,6 +837,36 @@ span, and the platform's early GIC, timer, CPU and pmap initialization still
 needs implementation and device evidence. No loader handoff or XNU boot has
 been attempted on the handset.
 
+## DarwinBoot allocation window and the iOS 17 memory ABI
+
+The repository pipeline's donor-prelinked candidate is 51,937,280 bytes on
+disk, while its non-empty Mach-O segment span is 65.05 MiB
+(`0xfffffff00427c000`–`0xfffffff00838a000`). DarwinBoot's XNU memory window is
+256 MiB by default, and its parser accepts configured windows only from 256 MiB
+to 8 GiB in 2 MiB steps. Without an excluded-range table, `AllocateWindow()`
+must reserve that entire window from one contiguous `EfiConventionalMemory`
+run; it does not fall back to a smaller window.
+
+The pinned Amber XBL `uefiplat.cfg` explicitly labels a 148 MiB region
+(`0x94000000`–`0x9d400000`) as `Conv`. This alone is smaller than DarwinBoot's
+minimum/default 256 MiB allocation. Other RAM partition entries and UEFI
+reclassification may create a larger or adjacent conventional run, but the
+runtime map has not been captured. Therefore a 256 MiB contiguous allocation
+cannot be claimed from the static config. The candidate's 65.05 MiB segment
+span plus DarwinBoot's minimum 32 MiB table reserve needs at least about 97 MiB
+of contiguous head memory before the ADT and optional ramdisk are added; that
+is only the loaded head, not the current whole-window allocation requirement.
+
+DarwinBoot can instead allocate a head and span holes when the ADT includes
+`/chosen/darwinboot-memory-excluded`. The pinned iPadOS 17.7.11 profile does
+not include XNU support for that property; the available support patch is under
+the much newer macOS 27 profile and targets a different XNU revision. Passing
+the property to this iOS 17 kernel would not make those gaps safe for XNU's
+page allocator. A first supported boot therefore needs either runtime evidence
+of one 256 MiB conventional run, or a separately reviewed backport of the
+excluded-range ABI to XNU 10063.141.1 and corresponding profile selection.
+Neither path is qualified yet.
+
 ## SDM630 target kernel host link
 
 The scratch SDM630 XNU target now produces a linked ARM64 Mach-O executable.

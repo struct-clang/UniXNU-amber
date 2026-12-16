@@ -1,0 +1,58 @@
+--- a/drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c
++++ b/drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c
+@@ -65,6 +65,51 @@
+ STATIC UINT32 U32 (CONST VOID *P) { return ReadUnaligned32 ((CONST UINT32 *)P); }
+ STATIC UINT64 U64 (CONST VOID *P) { return ReadUnaligned64 ((CONST UINT64 *)P); }
+ 
++STATIC
++VOID
++DumpHobSummary (VOID)
++{
++  VOID    *Hob;
++  CONST UINT8 *Data;
++  UINTN   HobSize;
++  UINTN   Offset;
++  UINTN   Index;
++  UINT16  Type;
++  UINT16  Length;
++
++  Hob = NULL;
++  if (EFI_ERROR (EfiGetSystemConfigurationTable (&gEfiHobListGuid, &Hob)) || (Hob == NULL)) {
++    Print (L"DARWINBOOT: HOB list unavailable\n");
++    return;
++  }
++  HobSize = DarwinHobListSize (Hob, (UINT64)(UINTN)Hob, SIZE_16MB);
++  if (HobSize == 0) {
++    Print (L"DARWINBOOT: HOB list invalid or exceeds 16 MiB\n");
++    return;
++  }
++  Print (L"DARWINBOOT: HOB list 0x%lx + 0x%lx\n", (UINT64)(UINTN)Hob, (UINT64)HobSize);
++  for (Offset = 0, Index = 0; (Offset + 8 <= HobSize) && (Index < 256); Index++) {
++    Type = ReadUnaligned16 ((CONST UINT16 *)((CONST UINT8 *)Hob + Offset));
++    Length = ReadUnaligned16 ((CONST UINT16 *)((CONST UINT8 *)Hob + Offset + 2));
++    if ((Length < 8) || (Length & 7) || (Length > HobSize - Offset)) {
++      Print (L"DARWINBOOT: HOB[%lu] malformed type=0x%x length=0x%x\n", (UINT64)Index, Type, Length);
++      return;
++    }
++    if ((Type == 3) && (Length >= 48)) {
++      Data = (CONST UINT8 *)Hob + Offset;
++      Print (L"DARWINBOOT: HOB[%lu] resource type=%u attr=0x%x base=0x%lx size=0x%lx\n",
++             (UINT64)Index, ReadUnaligned32 ((CONST UINT32 *)(Data + 24)),
++             ReadUnaligned32 ((CONST UINT32 *)(Data + 28)),
++             ReadUnaligned64 ((CONST UINT64 *)(Data + 32)), ReadUnaligned64 ((CONST UINT64 *)(Data + 40)));
++    } else {
++      Print (L"DARWINBOOT: HOB[%lu] type=0x%x length=0x%x\n", (UINT64)Index, Type, Length);
++    }
++    if (Type == 0xFFFF) { return; }
++    Offset += Length;
++  }
++  Print (L"DARWINBOOT: HOB list truncated at 256 entries\n");
++}
++
+ STATIC
+ EFI_STATUS
+ ReadBootVideo (UINT64 Video[6])
+@@ -1128,2 +1173,3 @@
+       }
++      DumpHobSummary ();
+       Print (L"DARWINBOOT: memory-map probe complete; firmware retained\n");

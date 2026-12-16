@@ -45,7 +45,7 @@ bootloader settings or partitions were changed.
 | Active slot | `b` of 2 |
 | Boot partition size | `boot_a` and `boot_b`: 64 MiB each |
 | Bootloader version | `8710-01` |
-| ADB root access | ADB shell runs as UID 2000 (`shell`); `su 0` currently grants UID 0 for read-only checks |
+| ADB root access | On 2026-12-16, supported `adb root` succeeded and restarted adbd as UID 0; `su 0` also grants UID 0, though the `su` SELinux domain cannot read all kernel interfaces |
 
 ## Read-only probe provenance
 
@@ -270,6 +270,34 @@ as `/proc/iomem`: `0x80000000–0x855fffff`, `0x88f00000–0x8abfffff`,
 includes the kernel image/init ranges at `0x80080000–0x82a51fff`,
 `0x83200000–0x8324a764`, `0x83400000–0x83df379b`, and the top-of-RAM ranges
 `0x179a6000–0x17e1fffff` and `0x17e263000–0x17e4bffff`.
+
+### 2026-12-16 read-only session
+
+The handset reappeared over USB ADB in Android 10, build
+`Optimized-LineageOS-17.1-20200724-Version`, with slot `_b` active and kernel
+`4.4.206-Amber@aosp+`. `adb root` successfully restarted the debugging daemon
+as UID 0. No reboot, fastboot command, image boot, partition read/write, or
+flash was performed. The live FDT still exposes the same splash/DFPS nodes;
+`dmesg` reports `splash_region` at `0x9d400000` with size 35 MiB and
+`dfps_data_mem` at `0x9f7ff000` with a 4 KiB reservation (printed as 0 MiB by
+the driver's integer-MiB log). It also logs continuous splash enabled and
+`splash mem child node is not present`.
+
+`/proc/iomem` and `/sys/kernel/debug/memblock/memory` report these four
+post-handoff System RAM intervals:
+
+- `0x80000000–0x855fffff`
+- `0x88f00000–0x8abfffff`
+- `0x94b00000–0xafffffff`
+- `0xb0400000–0x17e4bffff`
+
+The third interval covers `0x9f700000–0x9f7fefff`, confirming that the
+`0x000ff000` gap after the 35 MiB splash and before the DFPS page is Linux
+System RAM after handoff. `/sys/kernel/debug/memblock/reserved` starts the
+related reserved span at `0x9f7ff000` and ends it at `0x9fffffff`, matching the
+DFPS page plus the 8 MiB `venus_fw_region`. The debugfs map and `dmesg` are
+post-handoff evidence only; `/sys/firmware/efi` remains absent, so the runtime
+UEFI map and HOB contents are still unavailable from Android.
 
 The read-only partition listing confirms `xbl_a`/`xbl_b` are
 `mmcblk0p1`/`mmcblk0p2` (3,584 KiB each) and `abl_a`/`abl_b` are

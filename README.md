@@ -47,8 +47,11 @@ number or account data is recorded here.
 2. Resolve DarwinBoot's XNU memory window before an Amber boot attempt. Its
    256 MiB minimum needs one contiguous conventional-memory run with the pinned
    iOS 17 profile; the explicitly configured DXE heap is 148 MiB, and the
-   runtime map is unknown. Either capture a qualifying run or review a
-   backport of excluded-range support to XNU 10063.141.1.
+   runtime map is unknown. The alternative excluded-range path needs a real
+   backport to XNU 10063.141.1: a host dry run of the XNU 12377 patch leaves
+   both the physical-aperture mapping and page-array handling incomplete, and
+   the loader's `memSizeActual` requires the associated boot-memory accounting
+   fix. Capture a qualifying runtime map or finish and qualify that backport.
 3. Replace the donor prelink components with an Amber-viable driver path. The
    pinned iPadOS 17.7.11 kernelcache matches its profile hash and the profile
    prelink parameters now assemble through `unixnu build`, but its 30 components

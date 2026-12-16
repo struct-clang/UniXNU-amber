@@ -860,12 +860,28 @@ is only the loaded head, not the current whole-window allocation requirement.
 DarwinBoot can instead allocate a head and span holes when the ADT includes
 `/chosen/darwinboot-memory-excluded`. The pinned iPadOS 17.7.11 profile does
 not include XNU support for that property; the available support patch is under
-the much newer macOS 27 profile and targets a different XNU revision. Passing
-the property to this iOS 17 kernel would not make those gaps safe for XNU's
-page allocator. A first supported boot therefore needs either runtime evidence
-of one 256 MiB conventional run, or a separately reviewed backport of the
-excluded-range ABI to XNU 10063.141.1 and corresponding profile selection.
-Neither path is qualified yet.
+the much newer macOS 27 profile and targets XNU 12377, not 10063.141.1. A
+host-side dry run against the probe's already-patched XNU 10063 tree shows that
+this is not a clean cherry-pick. The `arm_vm_physmap_slide()` hunk does not
+apply, so the aperture would still map the excluded bytes. The newer page-array
+startup hunks also target a different `pmap_startup()` layout and do not apply;
+in particular, the page enumeration/release path would still treat excluded
+entries as ordinary pages. The loader property alone therefore does not make
+these gaps safe for XNU's page allocator.
+
+There is a second required compatibility change: DarwinBoot sets
+`boot_args.memSizeActual` to usable bytes (`window - excluded`), while XNU
+10063's `ml_get_booter_memory_size()` subtracts that value from the full
+`memSize`. The macOS 27 profile has a separate fix for the resulting unsigned
+underflow in the boot-stolen memory statistic; an Amber backport must include
+or independently resolve this accounting case too. The ADT table uses
+unaligned 64-bit `(base, size)` pairs written by DarwinBoot's unaligned helpers;
+the XNU reader must preserve that exact representation.
+
+A first supported boot therefore needs either runtime evidence of one 256 MiB
+conventional run, or a separately reviewed and build-qualified backport of the
+excluded-range ABI and its accounting fix to XNU 10063.141.1, followed by
+corresponding profile selection. Neither path is qualified yet.
 
 ## SDM630 target kernel host link
 

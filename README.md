@@ -59,11 +59,13 @@ number or account data is recorded here.
    are iPad board drivers and the tool output is deliberately unqualified.
    Define which platform components can be replaced by an SDM630/Amber layer
    instead of relying on the donor bundle.
-4. Determine which pre-kernel stage changes the stored splash reservation and
-   capture the UEFI memory map/HOB before OS handoff. The combined map/HOB
-   probe now compiles in an isolated workspace; it still needs a supported
-   non-persistent launch path. The live Android map only establishes that the
-   `0x000ff000` gap is System RAM after handoff.
+4. Build Amber's UEFI launch path before capturing its runtime map. The
+   combined map/HOB probe compiles in an isolated workspace, but the tracked
+   board is host-only and has no firmware or boot-image configuration. Add the
+   device-specific firmware package and boot-image settings, then pack and
+   inspect a one-shot candidate. Determine which pre-kernel stage changes the
+   stored splash reservation; Android only establishes that the `0x000ff000`
+   gap is System RAM after handoff.
 5. Locate a verifiable source archive or build manifest for the matching
    2020-07-24 Android package to pin the exact kernel source commit; the
    closest identified public board-specific snapshot is `a054ec2` (4.4.205),

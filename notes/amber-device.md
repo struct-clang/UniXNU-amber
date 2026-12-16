@@ -132,9 +132,11 @@ UEFI-to-ABL/kernel handoff or make it a safe UniXNU allocation.
 The later public board-specific source implements `/sys/firmware/fdt` as a
 read of `initial_boot_params` and CRC-checks the blob before exposing it
 ([`drivers/of/fdt.c` at `a054ec2`](https://github.com/LineageOS/android_kernel_yandex_sdm660/blob/a054ec2ac9b403ea9ae0bd3501471726c640d749/drivers/of/fdt.c#L1195-L1219)).
-That supports a pre-kernel bootloader/ABL FDT fixup as the leading explanation
-for the splash change. That public source is 4.4.205 while the installed
-kernel is 4.4.206, so the specific fixup stage remains unproven.
+That confirms Linux exposes the tree it received from the boot chain. Active
+ABL disassembly now identifies a pre-kernel routine capable of the observed
+splash update; the routine's runtime success and the exact selected DTB remain
+unverified. The public kernel source is 4.4.205 while the installed kernel is
+4.4.206, so it remains supporting context rather than the exact source.
 
 After the reads, `adb unroot` restarted ADB as non-root; `adb shell id`
 confirmed UID 2000 (`shell`). No device partition or setting was changed by

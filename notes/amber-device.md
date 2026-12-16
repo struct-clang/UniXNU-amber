@@ -475,6 +475,18 @@ Address`, `Ramdisk Load Address`, and `Device Tree Load Address`. It locates an
 `EFI_RAMPARTITION_PROTOCOL` and warns when the SMEM RAM partition table is
 missing. These are code and string observations, not a captured map.
 
+A read-only disassembly of this exact `LinuxLoader` PE confirms those address
+logs are connected to value-bearing call sites: the `Memory Base Address`
+format is referenced by the `add` at PE RVA `0x9590`, while `Kernel Load
+Address`, `Ramdisk Load Address`, and `Device Tree Load Address` are referenced
+by the `add` instructions at `0xae94`, `0xaf2c`, and `0xafc8`. The embedded
+build strings identify
+`Oct 23 2020 20:57:16`. The PE is stripped, so these call sites confirm the
+loader carries and reports the computed values, but do not recover the
+compiled PCD values or prove which conditional placement path ran. The
+nearby public EDK2 source remains a comparison, not a substitute for the
+missing exact build inputs or the runtime RAM-partition table.
+
 The active `xbl_b` partition (3,670,016 bytes, SHA-256
 `9b45fc55dd535442b7b403da58f2941a2da14ad53c8954695a389db121f66890`) is a
 64-bit AArch64 ELF. Its program header at virtual `0x9fc00000` maps file offset
